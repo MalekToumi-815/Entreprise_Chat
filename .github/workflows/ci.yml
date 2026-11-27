@@ -14,7 +14,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [ ] #TODO: Add your service names here, e.g., service1, service2 
+        service: [auth_service, user_service, gateway_service, chat_service , notification_service] 
 
     defaults:
       run:
