@@ -1,0 +1,22 @@
+# Local secrets & runtime overrides
+.env
+.env.*
+!.env.example
+
+# Maven / Build outputs
+target/
+!.mvn/wrapper/maven-wrapper.jar
+build/
+
+# IDEs & Editors
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+
+# OS & Logs
+.DS_Store
+Thumbs.db
+*.log
