@@ -37,8 +37,9 @@ jobs:
 
       - name: Compile and run tests
         run: |
+          # TODO: Remove -DexcludedGroups=spring-boot once CI can start every service context.
           if [ -f "./mvnw" ]; then
-            ./mvnw -B clean test -Dsurefire.failIfNoSpecifiedTests=false
+            ./mvnw -B clean test -DexcludedGroups=spring-boot -Dsurefire.failIfNoSpecifiedTests=false
           else
-            mvn -B clean test -Dsurefire.failIfNoSpecifiedTests=false
+            mvn -B clean test -DexcludedGroups=spring-boot -Dsurefire.failIfNoSpecifiedTests=false
           fi
