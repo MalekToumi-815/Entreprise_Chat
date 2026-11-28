@@ -2,12 +2,16 @@ package com.chat.user_service.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 
 import com.chat.user_service.entity.User;
 import org.testcontainers.postgresql.PostgreSQLContainer;
@@ -55,5 +59,25 @@ class UserRepositoryTest {
 		assertThat(userRepository.existsByMailIgnoreCaseAndIdNot("OTHER@example.com", currentUser.getId())).isTrue();
 		assertThat(userRepository.existsByNicknameAndIdNot(otherUser.getNickname(), otherUser.getId())).isFalse();
 		assertThat(userRepository.existsByMailIgnoreCaseAndIdNot(otherUser.getMail(), otherUser.getId())).isFalse();
+	}
+
+	@Test
+	void searchesByOptionalNicknameAndMailFiltersWithPagination() {
+		userRepository.saveAllAndFlush(List.of(
+				new User("alice-one", "alice.one@example.com", "encoded-password"),
+				new User("alice-two", "alice.two@example.com", "encoded-password"),
+				new User("bob-one", "bob@example.com", "encoded-password")));
+
+		Page<User> firstPage = userRepository.searchByFilters(
+				"ALICE", "EXAMPLE.COM", PageRequest.of(0, 1, Sort.by("nickname")));
+		Page<User> secondPage = userRepository.searchByFilters(
+				"alice", "example.com", PageRequest.of(1, 1, Sort.by("nickname")));
+		Page<User> mailOnly = userRepository.searchByFilters(
+				null, "bob@", PageRequest.of(0, 10));
+
+		assertThat(firstPage.getTotalElements()).isEqualTo(2);
+		assertThat(firstPage.getContent()).extracting(User::getNickname).containsExactly("alice-one");
+		assertThat(secondPage.getContent()).extracting(User::getNickname).containsExactly("alice-two");
+		assertThat(mailOnly.getContent()).extracting(User::getNickname).containsExactly("bob-one");
 	}
 }
