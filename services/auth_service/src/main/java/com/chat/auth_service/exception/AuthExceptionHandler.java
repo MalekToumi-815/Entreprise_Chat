@@ -27,6 +27,17 @@ public class AuthExceptionHandler {
 		return problem(HttpStatus.UNAUTHORIZED, "Token validation failed", exception.getMessage(), "INVALID_TOKEN");
 	}
 
+	@ExceptionHandler(DuplicateEmailException.class)
+	public ProblemDetail handleDuplicateEmail(DuplicateEmailException exception) {
+		return problem(HttpStatus.CONFLICT, "Email already registered", exception.getMessage(), "DUPLICATE_EMAIL");
+	}
+
+	@ExceptionHandler(AuthCredentialsSaveException.class)
+	public ProblemDetail handleCredentialsSave(AuthCredentialsSaveException exception) {
+		return problem(HttpStatus.INTERNAL_SERVER_ERROR, "Credentials could not be saved", exception.getMessage(),
+				"CREDENTIALS_SAVE_FAILED");
+	}
+
 	private ProblemDetail problem(HttpStatus status, String title, String detail, String code) {
 		ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
 		problem.setTitle(title);
