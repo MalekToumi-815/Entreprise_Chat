@@ -16,6 +16,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -30,6 +31,8 @@ import com.chat.user_service.dto.CreateUserRequest;
 import com.chat.user_service.dto.UpdateUserRequest;
 import com.chat.user_service.dto.UserResponse;
 import com.chat.user_service.entity.User;
+import com.chat.user_service.event.UserEvent;
+import com.chat.user_service.event.UserEventPublisher;
 import com.chat.user_service.exception.DuplicateEmailException;
 import com.chat.user_service.exception.DuplicateNicknameException;
 import com.chat.user_service.exception.InvalidUserDataException;
@@ -44,6 +47,9 @@ class UserServiceTest {
 
 	@Mock
 	private PasswordEncoder passwordEncoder;
+
+	@Mock
+	private UserEventPublisher userEventPublisher;
 
 	@InjectMocks
 	private UserService userService;
@@ -66,6 +72,16 @@ class UserServiceTest {
 		assertThat(userCaptor.getValue().getMail()).isEqualTo("new.user@example.com");
 		assertThat(userCaptor.getValue().getPasswordHash()).isEqualTo("encoded-password");
 		assertThat(response).isEqualTo(new UserResponse(id, "new-user", "new.user@example.com"));
+
+		ArgumentCaptor<UserEvent> eventCaptor = ArgumentCaptor.forClass(UserEvent.class);
+		InOrder inOrder = org.mockito.Mockito.inOrder(userRepository, userEventPublisher);
+		inOrder.verify(userRepository).save(userCaptor.getValue());
+		inOrder.verify(userEventPublisher).publish(eventCaptor.capture(), eq(UserEventPublisher.ADD_EVENT_TYPE));
+		assertThat(eventCaptor.getValue().eventId()).isNotNull();
+		assertThat(eventCaptor.getValue().occurredAt()).isNotNull();
+		assertThat(eventCaptor.getValue().userId()).isEqualTo(id);
+		assertThat(eventCaptor.getValue().nickname()).isEqualTo("new-user");
+		assertThat(eventCaptor.getValue().mail()).isEqualTo("new.user@example.com");
 	}
 
 	@Test
@@ -77,6 +93,7 @@ class UserServiceTest {
 				.isInstanceOf(DuplicateNicknameException.class);
 
 		verify(userRepository, never()).save(any(User.class));
+		verify(userEventPublisher, never()).publish(any(), any());
 	}
 
 	@Test
@@ -89,6 +106,7 @@ class UserServiceTest {
 				.isInstanceOf(DuplicateEmailException.class);
 
 		verify(userRepository, never()).save(any(User.class));
+		verify(userEventPublisher, never()).publish(any(), any());
 	}
 
 	@Test
@@ -132,6 +150,11 @@ class UserServiceTest {
 		verify(existingUser).setMail("new@example.com");
 		verify(existingUser, never()).setPasswordHash(any());
 		assertThat(response).isEqualTo(new UserResponse(id, "new-name", "new@example.com"));
+		ArgumentCaptor<UserEvent> eventCaptor = ArgumentCaptor.forClass(UserEvent.class);
+		verify(userEventPublisher).publish(eventCaptor.capture(), eq(UserEventPublisher.UPDATE_EVENT_TYPE));
+		assertThat(eventCaptor.getValue().userId()).isEqualTo(id);
+		assertThat(eventCaptor.getValue().nickname()).isEqualTo("new-name");
+		assertThat(eventCaptor.getValue().mail()).isEqualTo("new@example.com");
 	}
 
 	@Test
@@ -152,6 +175,7 @@ class UserServiceTest {
 				.isInstanceOf(DuplicateEmailException.class);
 
 		verify(userRepository, never()).save(any(User.class));
+		verify(userEventPublisher, never()).publish(any(), any());
 	}
 
 	@Test
@@ -169,6 +193,7 @@ class UserServiceTest {
 				.hasMessage("The current password is incorrect.");
 
 		verify(userRepository, never()).save(any(User.class));
+		verify(userEventPublisher, never()).publish(any(), any());
 		verify(passwordEncoder, never()).encode("newPassword123");
 	}
 

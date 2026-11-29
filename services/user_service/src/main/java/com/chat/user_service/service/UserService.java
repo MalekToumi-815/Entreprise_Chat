@@ -16,6 +16,8 @@ import com.chat.user_service.dto.CreateUserRequest;
 import com.chat.user_service.dto.UpdateUserRequest;
 import com.chat.user_service.dto.UserResponse;
 import com.chat.user_service.entity.User;
+import com.chat.user_service.event.UserEvent;
+import com.chat.user_service.event.UserEventPublisher;
 import com.chat.user_service.exception.DuplicateEmailException;
 import com.chat.user_service.exception.DuplicateNicknameException;
 import com.chat.user_service.exception.InvalidUserDataException;
@@ -29,10 +31,15 @@ public class UserService {
 
 	private final UserRepository userRepository;
 	private final PasswordEncoder passwordEncoder;
+	private final UserEventPublisher userEventPublisher;
 
-	public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+	public UserService(
+			UserRepository userRepository,
+			PasswordEncoder passwordEncoder,
+			UserEventPublisher userEventPublisher) {
 		this.userRepository = userRepository;
 		this.passwordEncoder = passwordEncoder;
+		this.userEventPublisher = userEventPublisher;
 	}
 
 	public UserResponse createUser(@Valid CreateUserRequest request) {
@@ -47,7 +54,9 @@ public class UserService {
 		}
 
 		User user = new User(nickname, mail, passwordEncoder.encode(request.password()));
-		return UserResponse.from(userRepository.save(user));
+		User savedUser = userRepository.save(user);
+		userEventPublisher.publish(UserEvent.from(savedUser), UserEventPublisher.ADD_EVENT_TYPE);
+		return UserResponse.from(savedUser);
 	}
 
 	@Transactional(readOnly = true)
@@ -89,7 +98,9 @@ public class UserService {
 
 		user.setNickname(nickname);
 		user.setMail(mail);
-		return UserResponse.from(userRepository.save(user));
+		User savedUser = userRepository.save(user);
+		userEventPublisher.publish(UserEvent.from(savedUser), UserEventPublisher.UPDATE_EVENT_TYPE);
+		return UserResponse.from(savedUser);
 	}
 
 	private User findUser(UUID id) {
