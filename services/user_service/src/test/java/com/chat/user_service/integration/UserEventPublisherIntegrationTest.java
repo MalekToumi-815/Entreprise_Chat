@@ -27,7 +27,14 @@ import org.testcontainers.rabbitmq.RabbitMQContainer;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 
-@SpringBootTest(classes = UserEventPublisherIntegrationTest.RabbitTestApplication.class)
+@SpringBootTest(
+		classes = UserEventPublisherIntegrationTest.RabbitTestApplication.class,
+		properties = {
+				"spring.rabbitmq.host=localhost",
+				"spring.rabbitmq.port=5672",
+				"spring.rabbitmq.username=guest",
+				"spring.rabbitmq.password=guest"
+		})
 @Testcontainers
 class UserEventPublisherIntegrationTest {
 
