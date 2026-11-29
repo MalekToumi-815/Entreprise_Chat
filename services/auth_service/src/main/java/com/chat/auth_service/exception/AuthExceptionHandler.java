@@ -1,0 +1,36 @@
+package com.chat.auth_service.exception;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+/**
+ * Convertit les erreurs d'authentification en réponses HTTP standardisées.
+ */
+@RestControllerAdvice
+public class AuthExceptionHandler {
+
+	@ExceptionHandler(InvalidCredentialsException.class)
+	public ProblemDetail handleInvalidCredentials(InvalidCredentialsException exception) {
+		return problem(HttpStatus.UNAUTHORIZED, "Login failed", exception.getMessage(), "INVALID_CREDENTIALS");
+	}
+
+	@ExceptionHandler(InvalidRefreshTokenException.class)
+	public ProblemDetail handleInvalidRefreshToken(InvalidRefreshTokenException exception) {
+		return problem(HttpStatus.UNAUTHORIZED, "Refresh token rejected", exception.getMessage(),
+				"INVALID_REFRESH_TOKEN");
+	}
+
+	@ExceptionHandler(TokenValidationException.class)
+	public ProblemDetail handleTokenValidation(TokenValidationException exception) {
+		return problem(HttpStatus.UNAUTHORIZED, "Token validation failed", exception.getMessage(), "INVALID_TOKEN");
+	}
+
+	private ProblemDetail problem(HttpStatus status, String title, String detail, String code) {
+		ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
+		problem.setTitle(title);
+		problem.setProperty("code", code);
+		return problem;
+	}
+}
