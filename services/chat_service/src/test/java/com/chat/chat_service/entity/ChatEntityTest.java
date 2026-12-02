@@ -10,7 +10,7 @@ class ChatEntityTest {
 
 	@Test
 	void keepsOnlyOneUserEntryForEachUserId() {
-		Chat chat = new Chat(Chat.Type.PRIVATE);
+		Chat chat = new Chat(Chat.Type.PRIVATE, UUID.randomUUID());
 		UUID userId = UUID.randomUUID();
 
 		assertThat(chat.addUser(new ChatUser(userId, "first-nickname"))).isTrue();
@@ -20,7 +20,7 @@ class ChatEntityTest {
 
 	@Test
 	void associatesAddedMessageWithChat() {
-		Chat chat = new Chat(Chat.Type.PUBLIC);
+		Chat chat = new Chat(Chat.Type.GROUP, UUID.randomUUID());
 		Message message = new Message(UUID.randomUUID(), chat, "Hello");
 
 		chat.addMessage(message);

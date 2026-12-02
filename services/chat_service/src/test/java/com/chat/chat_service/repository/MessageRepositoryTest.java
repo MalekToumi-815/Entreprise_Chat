@@ -14,6 +14,7 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.test.annotation.DirtiesContext;
 
 import com.chat.chat_service.entity.Chat;
 import com.chat.chat_service.entity.Message;
@@ -23,6 +24,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @Testcontainers
 class MessageRepositoryTest {
 
@@ -41,11 +43,11 @@ class MessageRepositoryTest {
 
 	@Test
 	void findsMessagesByChatInPagesOfTwenty() {
-		Chat chat = new Chat(Chat.Type.PRIVATE);
+		Chat chat = new Chat(Chat.Type.PRIVATE, UUID.randomUUID());
 		IntStream.range(0, 25)
 				.mapToObj(index -> new Message(UUID.randomUUID(), chat, "Message " + index))
 				.forEach(chat::addMessage);
-		Chat otherChat = new Chat(Chat.Type.PUBLIC);
+		Chat otherChat = new Chat(Chat.Type.GROUP, UUID.randomUUID());
 		otherChat.addMessage(new Message(UUID.randomUUID(), otherChat, "Other chat message"));
 
 		chatRepository.saveAllAndFlush(List.of(chat, otherChat));

@@ -3,6 +3,7 @@ package com.chat.chat_service.entity;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
@@ -28,7 +29,7 @@ public class Chat {
 
 	public enum Type {
 		PRIVATE,
-		PUBLIC
+		GROUP
 	}
 
 	@Id
@@ -38,6 +39,9 @@ public class Chat {
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false)
 	private Type type;
+
+	@Column(name = "admin_id", nullable = false)
+	private UUID adminId;
 
 	@ElementCollection
 	@CollectionTable(name = "chat_users", joinColumns = @JoinColumn(name = "chat_id"),
@@ -53,8 +57,9 @@ public class Chat {
 	protected Chat() {
 	}
 
-	public Chat(Type type) {
+	public Chat(Type type, UUID adminId) {
 		this.type = type;
+		this.adminId = Objects.requireNonNull(adminId, "Admin id is required.");
 	}
 
 	public UUID getId() {
@@ -63,6 +68,10 @@ public class Chat {
 
 	public Type getType() {
 		return type;
+	}
+
+	public UUID getAdminId() {
+		return adminId;
 	}
 
 	public Set<ChatUser> getUsers() {
