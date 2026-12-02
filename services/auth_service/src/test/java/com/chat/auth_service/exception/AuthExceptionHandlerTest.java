@@ -1,10 +1,17 @@
 package com.chat.auth_service.exception;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+
+import java.nio.charset.StandardCharsets;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.client.RestClientResponseException;
 
 class AuthExceptionHandlerTest {
 
@@ -43,6 +50,34 @@ class AuthExceptionHandlerTest {
 		ProblemDetail problem = handler.handleCredentialsSave(new AuthCredentialsSaveException());
 
 		assertProblem(problem, HttpStatus.INTERNAL_SERVER_ERROR, "CREDENTIALS_SAVE_FAILED");
+	}
+
+	@Test
+	void passesUserServiceErrorStatusBodyAndContentTypeThrough() {
+		byte[] body = "{\"code\":\"DUPLICATE_EMAIL\"}".getBytes(StandardCharsets.UTF_8);
+		HttpHeaders headers = new HttpHeaders();
+		headers.setContentType(MediaType.APPLICATION_PROBLEM_JSON);
+		RestClientResponseException upstreamException = new RestClientResponseException(
+				"Conflict",
+				HttpStatus.CONFLICT,
+				"Conflict",
+				headers,
+				body,
+				StandardCharsets.UTF_8);
+
+		ResponseEntity<byte[]> response = handler.handleUserService(new UserServiceException(upstreamException));
+
+		assertEquals(HttpStatus.CONFLICT, response.getStatusCode());
+		assertEquals(MediaType.APPLICATION_PROBLEM_JSON, response.getHeaders().getContentType());
+		assertArrayEquals(body, response.getBody());
+	}
+
+	@Test
+	void mapsUnavailableUserServiceToServiceUnavailableProblem() {
+		ProblemDetail problem = handler.handleUnavailableUserService(
+				new UserServiceUnavailableException(new IllegalStateException()));
+
+		assertProblem(problem, HttpStatus.SERVICE_UNAVAILABLE, "USER_SERVICE_UNAVAILABLE");
 	}
 
 	private void assertProblem(ProblemDetail problem, HttpStatus status, String code) {
