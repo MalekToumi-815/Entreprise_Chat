@@ -1,7 +1,11 @@
 package com.chat.chat_service.exception;
 
+import java.util.List;
+import java.util.Map;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -11,6 +15,19 @@ public class ChatExceptionHandler {
 	@ExceptionHandler(InvalidChatRequestException.class)
 	public ProblemDetail handleInvalidChatRequest(InvalidChatRequestException exception) {
 		return problem(HttpStatus.BAD_REQUEST, "Invalid chat request", exception.getMessage(), "INVALID_CHAT_REQUEST");
+	}
+
+	@ExceptionHandler(MethodArgumentNotValidException.class)
+	public ProblemDetail handleRequestValidation(MethodArgumentNotValidException exception) {
+		ProblemDetail problem = problem(HttpStatus.BAD_REQUEST, "Invalid chat request",
+				"One or more request fields are invalid.", "VALIDATION_FAILED");
+		List<Map<String, String>> errors = exception.getBindingResult().getFieldErrors().stream()
+				.map(error -> Map.of(
+						"field", error.getField(),
+						"message", error.getDefaultMessage() == null ? "Invalid value." : error.getDefaultMessage()))
+				.toList();
+		problem.setProperty("errors", errors);
+		return problem;
 	}
 
 	@ExceptionHandler(UserNotFoundException.class)

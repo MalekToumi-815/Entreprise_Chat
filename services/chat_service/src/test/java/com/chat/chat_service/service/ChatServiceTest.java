@@ -24,6 +24,9 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.test.util.ReflectionTestUtils;
 
+import com.chat.chat_service.dto.ChatMemberResponse;
+import com.chat.chat_service.dto.ChatResponse;
+import com.chat.chat_service.dto.MessageResponse;
 import com.chat.chat_service.entity.Chat;
 import com.chat.chat_service.entity.ChatUser;
 import com.chat.chat_service.entity.Message;
@@ -60,11 +63,13 @@ class ChatServiceTest {
 		when(userChatRepository.findById(creatorId)).thenReturn(Optional.of(creator));
 		when(chatRepository.save(any(Chat.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-		Chat chat = chatService.createGroup(creatorId);
+		ChatResponse response = chatService.createGroup(creatorId);
+		ArgumentCaptor<Chat> chatCaptor = ArgumentCaptor.forClass(Chat.class);
+		verify(chatRepository).save(chatCaptor.capture());
 
-		assertThat(chat.getType()).isEqualTo(Chat.Type.GROUP);
-		assertThat(chat.getAdminId()).isEqualTo(creatorId);
-		assertThat(chat.getUsers()).extracting(ChatUser::getId).containsExactly(creatorId);
+		assertThat(response.type()).isEqualTo(Chat.Type.GROUP);
+		assertThat(response.adminId()).isEqualTo(creatorId);
+		assertThat(chatCaptor.getValue().getUsers()).extracting(ChatUser::getId).containsExactly(creatorId);
 	}
 
 	@Test
@@ -75,11 +80,14 @@ class ChatServiceTest {
 		when(userChatRepository.findById(targetId)).thenReturn(Optional.of(user(targetId, "target")));
 		when(chatRepository.save(any(Chat.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-		Chat chat = chatService.createPrivate(creatorId, targetId);
+		ChatResponse response = chatService.createPrivate(creatorId, targetId);
+		ArgumentCaptor<Chat> chatCaptor = ArgumentCaptor.forClass(Chat.class);
+		verify(chatRepository).save(chatCaptor.capture());
 
-		assertThat(chat.getType()).isEqualTo(Chat.Type.PRIVATE);
-		assertThat(chat.getAdminId()).isEqualTo(creatorId);
-		assertThat(chat.getUsers()).extracting(ChatUser::getId).containsExactlyInAnyOrder(creatorId, targetId);
+		assertThat(response.type()).isEqualTo(Chat.Type.PRIVATE);
+		assertThat(response.adminId()).isEqualTo(creatorId);
+		assertThat(chatCaptor.getValue().getUsers()).extracting(ChatUser::getId)
+				.containsExactlyInAnyOrder(creatorId, targetId);
 	}
 
 	@Test
@@ -94,11 +102,14 @@ class ChatServiceTest {
 	@Test
 	void listsChatsForKnownUser() {
 		UUID userId = UUID.randomUUID();
-		Chat chat = group(userId, userId);
+		UUID chatId = UUID.randomUUID();
 		when(userChatRepository.findById(userId)).thenReturn(Optional.of(user(userId, "member")));
+		Chat chat = group(userId, userId);
+		ReflectionTestUtils.setField(chat, "id", chatId);
 		when(chatRepository.findAllByUserId(userId)).thenReturn(List.of(chat));
 
-		assertThat(chatService.getMyChats(userId)).containsExactly(chat);
+		assertThat(chatService.getMyChats(userId))
+				.containsExactly(new ChatResponse(chatId, Chat.Type.GROUP, userId));
 	}
 
 	@Test
@@ -110,8 +121,9 @@ class ChatServiceTest {
 		when(chatRepository.findById(chatId)).thenReturn(Optional.of(chat));
 
 		assertThat(chatService.getMembers(memberId, chatId))
-				.extracting(ChatUser::getId)
-				.containsExactlyInAnyOrder(adminId, memberId);
+				.containsExactlyInAnyOrder(
+						new ChatMemberResponse(adminId, adminId.toString()),
+						new ChatMemberResponse(memberId, memberId.toString()));
 		assertThatThrownBy(() -> chatService.getMembers(UUID.randomUUID(), chatId))
 				.isInstanceOf(ChatAccessDeniedException.class);
 	}
@@ -125,12 +137,13 @@ class ChatServiceTest {
 		when(chatRepository.findById(chatId)).thenReturn(Optional.of(chat));
 		when(userChatRepository.findById(newMemberId)).thenReturn(Optional.of(user(newMemberId, "invitee")));
 
-		Chat updatedChat = chatService.inviteMembers(adminId, chatId, Set.of(newMemberId));
+		ChatResponse response = chatService.inviteMembers(adminId, chatId, Set.of(newMemberId));
 
-		assertThat(updatedChat.getUsers()).extracting(ChatUser::getId)
+		assertThat(response.type()).isEqualTo(Chat.Type.GROUP);
+		assertThat(chat.getUsers()).extracting(ChatUser::getId)
 				.containsExactlyInAnyOrder(adminId, newMemberId);
-		assertThat(chatService.inviteMembers(adminId, chatId, Set.of(newMemberId)).getUsers())
-				.hasSize(2);
+		chatService.inviteMembers(adminId, chatId, Set.of(newMemberId));
+		assertThat(chat.getUsers()).hasSize(2);
 	}
 
 	@Test
@@ -153,14 +166,16 @@ class ChatServiceTest {
 		UUID outsiderId = UUID.randomUUID();
 		UUID chatId = UUID.randomUUID();
 		Chat chat = group(adminId, adminId);
+		ReflectionTestUtils.setField(chat, "id", chatId);
 		when(chatRepository.findById(chatId)).thenReturn(Optional.of(chat));
 		when(messageRepository.save(any(Message.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-		Message message = chatService.writeMessage(adminId, chatId, "Hello");
+		MessageResponse message = chatService.writeMessage(adminId, chatId, "Hello");
 
-		assertThat(message.getAuthorId()).isEqualTo(adminId);
-		assertThat(message.getChat()).isSameAs(chat);
-		assertThat(chat.getMessages()).containsExactly(message);
+		assertThat(message.authorId()).isEqualTo(adminId);
+		assertThat(message.chatId()).isEqualTo(chatId);
+		assertThat(message.content()).isEqualTo("Hello");
+		assertThat(chat.getMessages()).hasSize(1);
 		assertThatThrownBy(() -> chatService.writeMessage(adminId, chatId, "  "))
 				.isInstanceOf(InvalidMessageException.class);
 		assertThatThrownBy(() -> chatService.writeMessage(outsiderId, chatId, "Hello"))
@@ -176,9 +191,9 @@ class ChatServiceTest {
 		Pageable requestedPage = PageRequest.of(0, 50);
 		when(chatRepository.findById(chatId)).thenReturn(Optional.of(chat));
 		when(messageRepository.findByChatId(eq(chatId), any(Pageable.class)))
-				.thenAnswer(invocation -> Page.empty(invocation.getArgument(1)));
+				.thenAnswer(invocation -> Page.<Message>empty(invocation.getArgument(1)));
 
-		chatService.getMessages(memberId, chatId, requestedPage);
+		assertThat(chatService.getMessages(memberId, chatId, requestedPage)).isEmpty();
 
 		ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
 		verify(messageRepository).findByChatId(eq(chatId), pageableCaptor.capture());

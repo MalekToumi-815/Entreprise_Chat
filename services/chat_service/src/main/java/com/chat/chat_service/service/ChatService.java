@@ -12,6 +12,9 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.chat.chat_service.dto.ChatMemberResponse;
+import com.chat.chat_service.dto.ChatResponse;
+import com.chat.chat_service.dto.MessageResponse;
 import com.chat.chat_service.entity.Chat;
 import com.chat.chat_service.entity.ChatUser;
 import com.chat.chat_service.entity.Message;
@@ -47,14 +50,14 @@ public class ChatService {
 		this.userChatRepository = userChatRepository;
 	}
 
-	public Chat createGroup(UUID creatorId) {
+	public ChatResponse createGroup(UUID creatorId) {
 		UserChat creator = findUser(creatorId);
 		Chat chat = new Chat(Chat.Type.GROUP, creatorId);
 		chat.addUser(new ChatUser(creator.getId(), creator.getNickname()));
-		return chatRepository.save(chat);
+		return ChatResponse.from(chatRepository.save(chat));
 	}
 
-	public Chat createPrivate(UUID creatorId, UUID targetUserId) {
+	public ChatResponse createPrivate(UUID creatorId, UUID targetUserId) {
 		if (creatorId != null && creatorId.equals(targetUserId)) {
 			throw new InvalidChatRequestException("You cannot create a private chat with yourself.");
 		}
@@ -64,23 +67,27 @@ public class ChatService {
 		Chat chat = new Chat(Chat.Type.PRIVATE, creatorId);
 		chat.addUser(new ChatUser(creator.getId(), creator.getNickname()));
 		chat.addUser(new ChatUser(target.getId(), target.getNickname()));
-		return chatRepository.save(chat);
+		return ChatResponse.from(chatRepository.save(chat));
 	}
 
 	@Transactional(readOnly = true)
-	public List<Chat> getMyChats(UUID userId) {
+	public List<ChatResponse> getMyChats(UUID userId) {
 		findUser(userId);
-		return chatRepository.findAllByUserId(userId);
+		return chatRepository.findAllByUserId(userId).stream()
+				.map(ChatResponse::from)
+				.toList();
 	}
 
 	@Transactional(readOnly = true)
-	public Set<ChatUser> getMembers(UUID requesterId, UUID chatId) {
+	public Set<ChatMemberResponse> getMembers(UUID requesterId, UUID chatId) {
 		Chat chat = findChat(chatId);
 		requireMember(chat, requesterId);
-		return Set.copyOf(chat.getUsers());
+		return chat.getUsers().stream()
+				.map(ChatMemberResponse::from)
+				.collect(java.util.stream.Collectors.toUnmodifiableSet());
 	}
 
-	public Chat inviteMembers(UUID adminId, UUID chatId, Set<UUID> userIds) {
+	public ChatResponse inviteMembers(UUID adminId, UUID chatId, Set<UUID> userIds) {
 		Chat chat = findChat(chatId);
 		requireGroup(chat);
 		requireAdmin(chat, adminId);
@@ -99,10 +106,10 @@ public class ChatService {
 			UserChat user = findUser(userId);
 			chat.addUser(new ChatUser(user.getId(), user.getNickname()));
 		}
-		return chat;
+		return ChatResponse.from(chat);
 	}
 
-	public Message writeMessage(UUID authorId, UUID chatId, String content) {
+	public MessageResponse writeMessage(UUID authorId, UUID chatId, String content) {
 		if (content == null || content.isBlank()) {
 			throw new InvalidMessageException("Message cannot be blank.");
 		}
@@ -110,11 +117,11 @@ public class ChatService {
 		requireMember(chat, authorId);
 		Message message = new Message(authorId, chat, content);
 		chat.addMessage(message);
-		return messageRepository.save(message);
+		return MessageResponse.from(messageRepository.save(message), chat.getId());
 	}
 
 	@Transactional(readOnly = true)
-	public Page<Message> getMessages(UUID requesterId, UUID chatId, Pageable pageable) {
+	public Page<MessageResponse> getMessages(UUID requesterId, UUID chatId, Pageable pageable) {
 		Chat chat = findChat(chatId);
 		requireMember(chat, requesterId);
 		if (pageable == null || pageable.isUnpaged()) {
@@ -129,7 +136,8 @@ public class ChatService {
 			sort = sort.and(Sort.by("id"));
 		}
 		Pageable limitedPageable = PageRequest.of(pageable.getPageNumber(), pageSize, sort);
-		return messageRepository.findByChatId(chat.getId(), limitedPageable);
+		return messageRepository.findByChatId(chat.getId(), limitedPageable)
+				.map(message -> MessageResponse.from(message, chat.getId()));
 	}
 
 	public void leaveChat(UUID userId, UUID chatId) {
