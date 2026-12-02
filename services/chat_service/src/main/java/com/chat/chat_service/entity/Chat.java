@@ -94,4 +94,12 @@ public class Chat {
 		messages.add(message);
 		message.setChat(this);
 	}
+
+	public void setAdminId(UUID adminId) {
+		Objects.requireNonNull(adminId, "Admin id is required.");
+		if (users.stream().noneMatch(user -> user.getId().equals(adminId))) {
+			throw new IllegalArgumentException("The chat admin must be a member.");
+		}
+		this.adminId = adminId;
+	}
 }
