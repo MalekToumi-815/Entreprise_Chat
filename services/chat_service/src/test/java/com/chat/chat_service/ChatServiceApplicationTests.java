@@ -9,7 +9,15 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.rabbitmq.RabbitMQContainer;
 
-@SpringBootTest(properties = "spring.jpa.hibernate.ddl-auto=create-drop")
+@SpringBootTest(properties = {
+		"spring.datasource.url=jdbc:postgresql://localhost:5432/chat_service_test",
+		"spring.datasource.username=test",
+		"spring.datasource.password=test",
+		"spring.rabbitmq.host=localhost",
+		"spring.rabbitmq.port=5672",
+		"spring.rabbitmq.username=guest",
+		"spring.rabbitmq.password=guest"
+})
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @Testcontainers
 class ChatServiceApplicationTests {
