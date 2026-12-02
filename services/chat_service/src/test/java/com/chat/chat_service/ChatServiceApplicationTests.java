@@ -18,7 +18,6 @@ import org.testcontainers.rabbitmq.RabbitMQContainer;
 		"spring.rabbitmq.username=guest",
 		"spring.rabbitmq.password=guest"
 })
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @Testcontainers
 class ChatServiceApplicationTests {
 
