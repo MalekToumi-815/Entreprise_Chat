@@ -1,5 +1,7 @@
 package com.chat.auth_service.service;
 
+import java.util.Locale;
+
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -54,11 +56,12 @@ public class AuthService {
 	public void saveCredentials(
 			@NotBlank @Email @Size(max = 254) String email,
 			@NotBlank @Size(min = 8, max = 100) String password) {
-		if (authRepository.existsByEmailIgnoreCase(email.trim())) {
+		String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
+		if (authRepository.existsByEmailIgnoreCase(normalizedEmail)) {
 			throw new DuplicateEmailException();
 		}
 
-		Auth auth = new Auth(email, passwordEncoder.encode(password));
+		Auth auth = new Auth(normalizedEmail, passwordEncoder.encode(password));
 		try {
 			authRepository.saveAndFlush(auth);
 		} catch (DataIntegrityViolationException exception) {
