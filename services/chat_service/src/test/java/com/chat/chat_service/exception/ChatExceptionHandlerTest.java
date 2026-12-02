@@ -29,21 +29,29 @@ class ChatExceptionHandlerTest {
 	}
 
 	@Test
+	void mapsMissingChatMemberToNotFoundProblem() {
+		assertProblem(handler.handleChatMemberNotFound(new ChatMemberNotFoundException()),
+				HttpStatus.NOT_FOUND, "CHAT_MEMBER_NOT_FOUND");
+	}
+
+	@Test
 	void mapsChatAccessDeniedToForbiddenProblem() {
 		assertProblem(handler.handleChatAccessDenied(new ChatAccessDeniedException()),
 				HttpStatus.FORBIDDEN, "CHAT_ACCESS_DENIED");
 	}
 
 	@Test
-	void mapsSelfInvitationToBadRequestProblem() {
-		assertProblem(handler.handleSelfInvitation(new SelfInvitationNotAllowedException()),
-				HttpStatus.BAD_REQUEST, "SELF_INVITATION_NOT_ALLOWED");
+	void mapsPrivateChatMembershipChangeToBadRequestProblem() {
+		assertProblem(
+				handler.handlePrivateChatMembershipChangeNotAllowed(
+						new PrivateChatMembershipChangeNotAllowedException()),
+				HttpStatus.BAD_REQUEST, "PRIVATE_CHAT_MEMBERSHIP_CHANGE_NOT_ALLOWED");
 	}
 
 	@Test
-	void mapsExistingGroupMemberToConflictProblem() {
-		assertProblem(handler.handleAlreadyGroupMember(new AlreadyGroupMemberException()),
-				HttpStatus.CONFLICT, "ALREADY_GROUP_MEMBER");
+	void mapsSelfInvitationToBadRequestProblem() {
+		assertProblem(handler.handleSelfInvitation(new SelfInvitationNotAllowedException()),
+				HttpStatus.BAD_REQUEST, "SELF_INVITATION_NOT_ALLOWED");
 	}
 
 	@Test
