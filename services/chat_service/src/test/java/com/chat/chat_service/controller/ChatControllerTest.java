@@ -56,7 +56,7 @@ class ChatControllerTest {
 		when(chatService.createGroup(creatorId))
 				.thenReturn(new ChatResponse(chatId, Chat.Type.GROUP, creatorId));
 
-		mockMvc.perform(post("/api/chats/groups")
+		performWithUserId(post("/api/chats/groups")
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
 						{"creatorId":"%s"}
@@ -75,7 +75,7 @@ class ChatControllerTest {
 		when(chatService.createPrivate(creatorId, targetId))
 				.thenReturn(new ChatResponse(chatId, Chat.Type.PRIVATE, creatorId));
 
-		mockMvc.perform(post("/api/chats/private")
+		performWithUserId(post("/api/chats/private")
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
 						{"creatorId":"%s","targetUserId":"%s"}
@@ -92,7 +92,7 @@ class ChatControllerTest {
 		when(chatService.getMyChats(userId))
 				.thenReturn(List.of(new ChatResponse(chatId, Chat.Type.GROUP, userId)));
 
-		mockMvc.perform(get("/api/chats/my").param("userId", userId.toString()))
+		performWithUserId(get("/api/chats/my").param("userId", userId.toString()))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$[0].id").value(chatId.toString()))
 				.andExpect(jsonPath("$[0].adminId").value(userId.toString()));
@@ -105,7 +105,7 @@ class ChatControllerTest {
 		when(chatService.getMembers(requesterId, chatId))
 				.thenReturn(Set.of(new ChatMemberResponse(requesterId, "alice")));
 
-		mockMvc.perform(get("/api/chats/{chatId}/members", chatId)
+		performWithUserId(get("/api/chats/{chatId}/members", chatId)
 				.param("requesterId", requesterId.toString()))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$[0].id").value(requesterId.toString()))
@@ -120,7 +120,7 @@ class ChatControllerTest {
 		when(chatService.inviteMembers(adminId, chatId, Set.of(memberId)))
 				.thenReturn(new ChatResponse(chatId, Chat.Type.GROUP, adminId));
 
-		mockMvc.perform(post("/api/chats/{chatId}/members", chatId)
+		performWithUserId(post("/api/chats/{chatId}/members", chatId)
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
 						{"adminId":"%s","userIds":["%s"]}
@@ -135,7 +135,7 @@ class ChatControllerTest {
 		UUID userId = UUID.randomUUID();
 		UUID chatId = UUID.randomUUID();
 
-		mockMvc.perform(delete("/api/chats/{chatId}/members/me", chatId)
+		performWithUserId(delete("/api/chats/{chatId}/members/me", chatId)
 				.param("userId", userId.toString()))
 				.andExpect(status().isNoContent());
 
@@ -148,7 +148,7 @@ class ChatControllerTest {
 		UUID memberId = UUID.randomUUID();
 		UUID chatId = UUID.randomUUID();
 
-		mockMvc.perform(delete("/api/chats/{chatId}/members/{userId}", chatId, memberId)
+		performWithUserId(delete("/api/chats/{chatId}/members/{userId}", chatId, memberId)
 				.param("adminId", adminId.toString()))
 				.andExpect(status().isNoContent());
 
@@ -161,9 +161,9 @@ class ChatControllerTest {
 		UUID chatId = UUID.randomUUID();
 		UUID messageId = UUID.randomUUID();
 		when(chatService.writeMessage(authorId, chatId, "Hello"))
-				.thenReturn(new MessageResponse(messageId, authorId, chatId, "Hello", null));
+				.thenReturn(new MessageResponse(messageId, authorId, "alice", chatId, "Hello", null));
 
-		mockMvc.perform(post("/api/chats/{chatId}/messages", chatId)
+		performWithUserId(post("/api/chats/{chatId}/messages", chatId)
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
 						{"authorId":"%s","content":"Hello"}
@@ -171,6 +171,7 @@ class ChatControllerTest {
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.id").value(messageId.toString()))
 				.andExpect(jsonPath("$.authorId").value(authorId.toString()))
+				.andExpect(jsonPath("$.authorNickname").value("alice"))
 				.andExpect(jsonPath("$.chatId").value(chatId.toString()))
 				.andExpect(jsonPath("$.content").value("Hello"));
 	}
@@ -180,12 +181,12 @@ class ChatControllerTest {
 		UUID requesterId = UUID.randomUUID();
 		UUID chatId = UUID.randomUUID();
 		UUID messageId = UUID.randomUUID();
-		MessageResponse message = new MessageResponse(messageId, requesterId, chatId, "Hello", null);
+		MessageResponse message = new MessageResponse(messageId, requesterId, "alice", chatId, "Hello", null);
 		PageRequest pageable = PageRequest.of(1, 5);
 		when(chatService.getMessages(eq(requesterId), eq(chatId), any(Pageable.class)))
 				.thenReturn(new PageImpl<>(List.of(message), pageable, 6));
 
-		mockMvc.perform(get("/api/chats/{chatId}/messages", chatId)
+		performWithUserId(get("/api/chats/{chatId}/messages", chatId)
 				.param("requesterId", requesterId.toString())
 				.param("page", "1")
 				.param("size", "5"))
@@ -198,7 +199,7 @@ class ChatControllerTest {
 
 	@Test
 	void rejectsBlankMessageBeforeCallingService() throws Exception {
-		mockMvc.perform(post("/api/chats/{chatId}/messages", UUID.randomUUID())
+		performWithUserId(post("/api/chats/{chatId}/messages", UUID.randomUUID())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
 						{"authorId":"%s","content":" "}
@@ -216,10 +217,15 @@ class ChatControllerTest {
 		doThrow(new PrivateChatMembershipChangeNotAllowedException())
 				.when(chatService).leaveChat(userId, chatId);
 
-		mockMvc.perform(delete("/api/chats/{chatId}/members/me", chatId)
+		performWithUserId(delete("/api/chats/{chatId}/members/me", chatId)
 				.param("userId", userId.toString()))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.code").value("PRIVATE_CHAT_MEMBERSHIP_CHANGE_NOT_ALLOWED"));
+	}
+
+	private org.springframework.test.web.servlet.ResultActions performWithUserId(
+			org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder request) throws Exception {
+		return mockMvc.perform(request.header("X_USER_ID", UUID.randomUUID().toString()));
 	}
 
 }

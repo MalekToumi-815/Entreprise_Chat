@@ -1,7 +1,9 @@
 package com.chat.chat_service.service;
 
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -117,7 +119,8 @@ public class ChatService {
 		requireMember(chat, authorId);
 		Message message = new Message(authorId, chat, content);
 		chat.addMessage(message);
-		return MessageResponse.from(messageRepository.save(message), chat.getId());
+		String authorNickname = findMember(chat, authorId).getNickname();
+		return MessageResponse.from(messageRepository.save(message), chat.getId(), authorNickname);
 	}
 
 	@Transactional(readOnly = true)
@@ -136,8 +139,21 @@ public class ChatService {
 			sort = sort.and(Sort.by("id"));
 		}
 		Pageable limitedPageable = PageRequest.of(pageable.getPageNumber(), pageSize, sort);
-		return messageRepository.findByChatId(chat.getId(), limitedPageable)
-				.map(message -> MessageResponse.from(message, chat.getId()));
+		Page<Message> messages = messageRepository.findByChatId(chat.getId(), limitedPageable);
+		Set<UUID> authorIds = messages.getContent().stream()
+				.map(Message::getAuthorId)
+				.collect(java.util.stream.Collectors.toSet());
+		Map<UUID, String> nicknamesByAuthorId = new HashMap<>();
+		for (ChatUser member : chat.getUsers()) {
+			nicknamesByAuthorId.putIfAbsent(member.getId(), member.getNickname());
+		}
+		for (UserChat author : userChatRepository.findAllById(authorIds)) {
+			nicknamesByAuthorId.putIfAbsent(author.getId(), author.getNickname());
+		}
+		return messages.map(message -> MessageResponse.from(
+				message,
+				chat.getId(),
+				nicknamesByAuthorId.get(message.getAuthorId())));
 	}
 
 	public void leaveChat(UUID userId, UUID chatId) {
