@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -42,14 +43,17 @@ public class ChatService {
 	private final ChatRepository chatRepository;
 	private final MessageRepository messageRepository;
 	private final UserChatRepository userChatRepository;
+	private final ApplicationEventPublisher eventPublisher;
 
 	public ChatService(
 			ChatRepository chatRepository,
 			MessageRepository messageRepository,
-			UserChatRepository userChatRepository) {
+			UserChatRepository userChatRepository,
+			ApplicationEventPublisher eventPublisher) {
 		this.chatRepository = chatRepository;
 		this.messageRepository = messageRepository;
 		this.userChatRepository = userChatRepository;
+		this.eventPublisher = eventPublisher;
 	}
 
 	public ChatResponse createGroup(UUID creatorId) {
@@ -120,7 +124,19 @@ public class ChatService {
 		Message message = new Message(authorId, chat, content);
 		chat.addMessage(message);
 		String authorNickname = findMember(chat, authorId).getNickname();
-		return MessageResponse.from(messageRepository.save(message), chat.getId(), authorNickname);
+		MessageResponse response = MessageResponse.from(messageRepository.save(message), chat.getId(), authorNickname);
+		eventPublisher.publishEvent(response);
+		return response;
+	}
+
+	@Transactional(readOnly = true)
+	public boolean isMember(UUID userId, UUID chatId) {
+		if (userId == null || chatId == null) {
+			return false;
+		}
+		return chatRepository.findById(chatId)
+				.map(chat -> chat.getUsers().stream().anyMatch(member -> member.getId().equals(userId)))
+				.orElse(false);
 	}
 
 	@Transactional(readOnly = true)

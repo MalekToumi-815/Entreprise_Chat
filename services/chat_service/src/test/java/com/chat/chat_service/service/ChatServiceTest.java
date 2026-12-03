@@ -19,6 +19,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -52,6 +53,9 @@ class ChatServiceTest {
 
 	@Mock
 	private UserChatRepository userChatRepository;
+
+	@Mock
+	private ApplicationEventPublisher eventPublisher;
 
 	@InjectMocks
 	private ChatService chatService;
@@ -177,6 +181,7 @@ class ChatServiceTest {
 		assertThat(message.chatId()).isEqualTo(chatId);
 		assertThat(message.content()).isEqualTo("Hello");
 		assertThat(chat.getMessages()).hasSize(1);
+		verify(eventPublisher).publishEvent(message);
 		assertThatThrownBy(() -> chatService.writeMessage(adminId, chatId, "  "))
 				.isInstanceOf(InvalidMessageException.class);
 		assertThatThrownBy(() -> chatService.writeMessage(outsiderId, chatId, "Hello"))
