@@ -22,6 +22,7 @@ import com.chat.chat_service.entity.Chat;
 import com.chat.chat_service.entity.ChatUser;
 import com.chat.chat_service.entity.Message;
 import com.chat.chat_service.entity.UserChat;
+import com.chat.chat_service.event.ChatNotificationEventPublisher;
 import com.chat.chat_service.exception.ChatAccessDeniedException;
 import com.chat.chat_service.exception.ChatMemberNotFoundException;
 import com.chat.chat_service.exception.ChatNotFoundException;
@@ -44,16 +45,19 @@ public class ChatService {
 	private final MessageRepository messageRepository;
 	private final UserChatRepository userChatRepository;
 	private final ApplicationEventPublisher eventPublisher;
+	private final ChatNotificationEventPublisher chatEventPublisher;
 
 	public ChatService(
 			ChatRepository chatRepository,
 			MessageRepository messageRepository,
 			UserChatRepository userChatRepository,
-			ApplicationEventPublisher eventPublisher) {
+			ApplicationEventPublisher eventPublisher,
+			ChatNotificationEventPublisher chatEventPublisher) {
 		this.chatRepository = chatRepository;
 		this.messageRepository = messageRepository;
 		this.userChatRepository = userChatRepository;
 		this.eventPublisher = eventPublisher;
+		this.chatEventPublisher = chatEventPublisher;
 	}
 
 	public ChatResponse createGroup(UUID creatorId) {
@@ -110,7 +114,13 @@ public class ChatService {
 			}
 
 			UserChat user = findUser(userId);
-			chat.addUser(new ChatUser(user.getId(), user.getNickname()));
+			if (chat.addUser(new ChatUser(user.getId(), user.getNickname()))) {
+				chatEventPublisher.publish(
+						chatId,
+						adminId,
+						user.getId(),
+						ChatNotificationEventPublisher.USER_INVITED);
+			}
 		}
 		return ChatResponse.from(chat);
 	}
@@ -177,6 +187,11 @@ public class ChatService {
 		requireGroup(chat);
 		ChatUser member = findMember(chat, userId);
 		removeGroupMember(chat, member);
+		chatEventPublisher.publish(
+				chatId,
+				userId,
+				userId,
+				ChatNotificationEventPublisher.USER_LEFT);
 	}
 
 	public void removeMember(UUID adminId, UUID chatId, UUID userId) {
@@ -188,6 +203,11 @@ public class ChatService {
 				.findFirst()
 				.orElseThrow(ChatMemberNotFoundException::new);
 		removeGroupMember(chat, member);
+		chatEventPublisher.publish(
+				chatId,
+				adminId,
+				userId,
+				ChatNotificationEventPublisher.USER_KICKED);
 	}
 
 	private Chat findChat(UUID chatId) {
