@@ -28,10 +28,10 @@ import org.springframework.web.client.RestClient;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import com.chat.auth_service.dto.CreateUserRequest;
 import com.chat.auth_service.entity.Auth;
 import com.chat.auth_service.exception.UserServiceException;
 import com.chat.auth_service.repository.AuthRepository;
-import com.chat.user_service.dto.CreateUserRequest;
 
 @ExtendWith(MockitoExtension.class)
 class AuthServiceSignUpTest {

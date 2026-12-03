@@ -18,6 +18,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.chat.auth_service.dto.CreateUserRequest;
 import com.chat.auth_service.dto.LoginRequest;
 import com.chat.auth_service.dto.LoginResponse;
 import com.chat.auth_service.dto.RefreshTokenRequest;
@@ -26,7 +27,6 @@ import com.chat.auth_service.dto.ValidateTokenRequest;
 import com.chat.auth_service.dto.ValidateTokenResponse;
 import com.chat.auth_service.exception.AuthExceptionHandler;
 import com.chat.auth_service.service.AuthService;
-import com.chat.user_service.dto.CreateUserRequest;
 
 @WebMvcTest(AuthController.class)
 @Import(AuthExceptionHandler.class)

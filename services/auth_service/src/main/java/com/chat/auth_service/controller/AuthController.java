@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.chat.auth_service.dto.CreateUserRequest;
 import com.chat.auth_service.dto.LoginRequest;
 import com.chat.auth_service.dto.LoginResponse;
 import com.chat.auth_service.dto.RefreshTokenRequest;
@@ -16,7 +17,6 @@ import com.chat.auth_service.dto.RefreshTokenResponse;
 import com.chat.auth_service.dto.ValidateTokenRequest;
 import com.chat.auth_service.dto.ValidateTokenResponse;
 import com.chat.auth_service.service.AuthService;
-import com.chat.user_service.dto.CreateUserRequest;
 
 @RestController
 @RequestMapping("/api/auth")

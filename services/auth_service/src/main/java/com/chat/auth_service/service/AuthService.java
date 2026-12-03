@@ -18,10 +18,12 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
+import com.chat.auth_service.dto.CreateUserRequest;
 import com.chat.auth_service.dto.LoginRequest;
 import com.chat.auth_service.dto.LoginResponse;
 import com.chat.auth_service.dto.RefreshTokenRequest;
 import com.chat.auth_service.dto.RefreshTokenResponse;
+import com.chat.auth_service.dto.UserResponse;
 import com.chat.auth_service.dto.ValidateTokenRequest;
 import com.chat.auth_service.dto.ValidateTokenResponse;
 import com.chat.auth_service.entity.Auth;
@@ -32,8 +34,6 @@ import com.chat.auth_service.exception.TokenValidationException;
 import com.chat.auth_service.exception.UserServiceException;
 import com.chat.auth_service.exception.UserServiceUnavailableException;
 import com.chat.auth_service.repository.AuthRepository;
-import com.chat.user_service.dto.CreateUserRequest;
-import com.chat.user_service.dto.UserResponse;
 
 @Service
 @Validated
