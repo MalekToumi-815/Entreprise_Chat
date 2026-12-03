@@ -32,6 +32,7 @@ import com.chat.chat_service.entity.Chat;
 import com.chat.chat_service.entity.ChatUser;
 import com.chat.chat_service.entity.Message;
 import com.chat.chat_service.entity.UserChat;
+import com.chat.chat_service.event.ChatNotificationEventPublisher;
 import com.chat.chat_service.exception.ChatAccessDeniedException;
 import com.chat.chat_service.exception.ChatMemberNotFoundException;
 import com.chat.chat_service.exception.InvalidChatRequestException;
@@ -56,6 +57,9 @@ class ChatServiceTest {
 
 	@Mock
 	private ApplicationEventPublisher eventPublisher;
+
+	@Mock
+	private ChatNotificationEventPublisher chatEventPublisher;
 
 	@InjectMocks
 	private ChatService chatService;
@@ -146,6 +150,11 @@ class ChatServiceTest {
 		assertThat(response.type()).isEqualTo(Chat.Type.GROUP);
 		assertThat(chat.getUsers()).extracting(ChatUser::getId)
 				.containsExactlyInAnyOrder(adminId, newMemberId);
+		verify(chatEventPublisher).publish(
+				chatId,
+				adminId,
+				newMemberId,
+				ChatNotificationEventPublisher.USER_INVITED);
 		chatService.inviteMembers(adminId, chatId, Set.of(newMemberId));
 		assertThat(chat.getUsers()).hasSize(2);
 	}
@@ -239,6 +248,11 @@ class ChatServiceTest {
 		assertThat(chat.getUsers()).extracting(ChatUser::getId)
 				.containsExactly(remainingAdminId);
 		assertThat(chat.getAdminId()).isEqualTo(remainingAdminId);
+		verify(chatEventPublisher).publish(
+				chatId,
+				oldAdminId,
+				oldAdminId,
+				ChatNotificationEventPublisher.USER_LEFT);
 		verify(chatRepository).findById(chatId);
 	}
 
@@ -267,6 +281,11 @@ class ChatServiceTest {
 		chatService.removeMember(adminId, chatId, memberId);
 
 		assertThat(chat.getUsers()).extracting(ChatUser::getId).containsExactly(adminId);
+		verify(chatEventPublisher).publish(
+				chatId,
+				adminId,
+				memberId,
+				ChatNotificationEventPublisher.USER_KICKED);
 		assertThatThrownBy(() -> chatService.leaveChat(outsiderId, chatId))
 				.isInstanceOf(ChatAccessDeniedException.class);
 		assertThatThrownBy(() -> chatService.removeMember(adminId, chatId, memberId))
