@@ -12,6 +12,7 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 
 import java.nio.charset.StandardCharsets;
+import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -34,6 +35,8 @@ import com.chat.user_service.dto.CreateUserRequest;
 
 @ExtendWith(MockitoExtension.class)
 class AuthServiceSignUpTest {
+
+	private static final UUID USER_ID = UUID.fromString("6b92422e-5ceb-4e98-8e74-a4d25ab4beba");
 
 	@Mock
 	private AuthRepository authRepository;
@@ -62,7 +65,9 @@ class AuthServiceSignUpTest {
 				.andExpect(method(HttpMethod.POST))
 				.andExpect(content().json(
 						"{\"nickname\":\"alice\",\"mail\":\"alice@example.com\",\"password\":\"password123\"}"))
-				.andRespond(withStatus(HttpStatus.CREATED));
+				.andRespond(withStatus(HttpStatus.CREATED)
+						.contentType(MediaType.APPLICATION_JSON)
+						.body("{\"id\":\"" + USER_ID + "\",\"nickname\":\"alice\",\"mail\":\"alice@example.com\"}"));
 		when(authRepository.existsByEmailIgnoreCase("alice@example.com")).thenReturn(false);
 		when(passwordEncoder.encode("password123")).thenReturn("encoded-password");
 
@@ -71,6 +76,7 @@ class AuthServiceSignUpTest {
 
 		ArgumentCaptor<Auth> authCaptor = ArgumentCaptor.forClass(Auth.class);
 		verify(authRepository).saveAndFlush(authCaptor.capture());
+		assertThat(authCaptor.getValue().getId()).isEqualTo(USER_ID);
 		assertThat(authCaptor.getValue().getEmail()).isEqualTo("alice@example.com");
 		assertThat(authCaptor.getValue().getPasswordHash()).isEqualTo("encoded-password");
 	}

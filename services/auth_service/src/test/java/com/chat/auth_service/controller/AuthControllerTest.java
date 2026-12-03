@@ -8,6 +8,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.UUID;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -29,6 +31,8 @@ import com.chat.user_service.dto.CreateUserRequest;
 @WebMvcTest(AuthController.class)
 @Import(AuthExceptionHandler.class)
 class AuthControllerTest {
+
+	private static final UUID USER_ID = UUID.fromString("6b92422e-5ceb-4e98-8e74-a4d25ab4beba");
 
 	@Autowired
 	private MockMvc mockMvc;
@@ -63,10 +67,10 @@ class AuthControllerTest {
 	}
 
 	@Test
-	void logsInAndReturnsBothTokensAndEmail() throws Exception {
+	void logsInAndReturnsBothTokensAndUserId() throws Exception {
 		LoginRequest request = new LoginRequest("alice@example.com", "password123");
 		when(authService.login(request)).thenReturn(new LoginResponse(
-				"access-token", "refresh-token", "Bearer", 900, 86_400, "alice@example.com"));
+				"access-token", "refresh-token", "Bearer", 900, 86_400, USER_ID));
 
 		mockMvc.perform(post("/api/auth/login")
 				.contentType(MediaType.APPLICATION_JSON)
@@ -78,7 +82,8 @@ class AuthControllerTest {
 				.andExpect(jsonPath("$.refresh_token").value("refresh-token"))
 				.andExpect(jsonPath("$.access_token_expires_in").value(900))
 				.andExpect(jsonPath("$.refresh_token_expires_in").value(86_400))
-				.andExpect(jsonPath("$.email").value("alice@example.com"));
+				.andExpect(jsonPath("$.user_id").value(USER_ID.toString()))
+				.andExpect(jsonPath("$.email").doesNotExist());
 
 		verify(authService).login(eq(request));
 	}
@@ -104,10 +109,10 @@ class AuthControllerTest {
 	}
 
 	@Test
-	void validatesAccessTokenAndReturnsEmail() throws Exception {
+	void validatesAccessTokenAndReturnsUserId() throws Exception {
 		ValidateTokenRequest request = new ValidateTokenRequest("access-token");
 		when(authService.validateAccessToken(request))
-				.thenReturn(new ValidateTokenResponse(true, "alice@example.com"));
+				.thenReturn(new ValidateTokenResponse("alice@example.com"));
 
 		mockMvc.perform(post("/api/auth/validate")
 				.contentType(MediaType.APPLICATION_JSON)
@@ -115,8 +120,8 @@ class AuthControllerTest {
 						{"access_token":"access-token"}
 						"""))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.valid").value(true))
-				.andExpect(jsonPath("$.email").value("alice@example.com"));
+				.andExpect(jsonPath("$.email").value("alice@example.com"))
+				.andExpect(jsonPath("$.user_id").doesNotExist());
 
 		verify(authService).validateAccessToken(request);
 	}

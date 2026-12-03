@@ -2,6 +2,8 @@ package com.chat.auth_service.repository;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.UUID;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -30,10 +32,11 @@ class AuthRepositoryTest {
 
 	@Test
 	void savesAndFindsCredentialsByCaseInsensitiveEmail() {
+		UUID userId = UUID.fromString("6b92422e-5ceb-4e98-8e74-a4d25ab4beba");
 		Auth savedAuth = authRepository.saveAndFlush(
-				new Auth("Test.User@example.com", "encoded-password"));
+				new Auth(userId, "Test.User@example.com", "encoded-password"));
 
-		assertThat(savedAuth.getId()).isNotNull();
+		assertThat(savedAuth.getId()).isEqualTo(userId);
 		assertThat(savedAuth.getEmail()).isEqualTo("test.user@example.com");
 		assertThat(authRepository.findByEmailIgnoreCase("TEST.USER@EXAMPLE.COM"))
 				.hasValueSatisfying(auth -> assertThat(auth.getPasswordHash()).isEqualTo("encoded-password"));

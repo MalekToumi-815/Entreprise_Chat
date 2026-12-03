@@ -1,6 +1,7 @@
 package com.chat.auth_service.service;
 
 import java.util.Locale;
+import java.util.UUID;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
@@ -27,10 +28,12 @@ import com.chat.auth_service.entity.Auth;
 import com.chat.auth_service.exception.AuthCredentialsSaveException;
 import com.chat.auth_service.exception.DuplicateEmailException;
 import com.chat.auth_service.exception.InvalidCredentialsException;
+import com.chat.auth_service.exception.TokenValidationException;
 import com.chat.auth_service.exception.UserServiceException;
 import com.chat.auth_service.exception.UserServiceUnavailableException;
 import com.chat.auth_service.repository.AuthRepository;
 import com.chat.user_service.dto.CreateUserRequest;
+import com.chat.user_service.dto.UserResponse;
 
 @Service
 @Validated
@@ -54,6 +57,7 @@ public class AuthService {
 
 	@Transactional
 	public void saveCredentials(
+			UUID userId,
 			@NotBlank @Email @Size(max = 254) String email,
 			@NotBlank @Size(min = 8, max = 100) String password) {
 		String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
@@ -61,7 +65,7 @@ public class AuthService {
 			throw new DuplicateEmailException();
 		}
 
-		Auth auth = new Auth(normalizedEmail, passwordEncoder.encode(password));
+		Auth auth = new Auth(userId, normalizedEmail, passwordEncoder.encode(password));
 		try {
 			authRepository.saveAndFlush(auth);
 		} catch (DataIntegrityViolationException exception) {
@@ -72,19 +76,23 @@ public class AuthService {
 	}
 
 	public void signUp(@Valid CreateUserRequest request) {
+		UserResponse user;
 		try {
-			userServiceRestClient.post()
+			user = userServiceRestClient.post()
 					.uri("/api/users")
 					.body(request)
 					.retrieve()
-					.toBodilessEntity();
+					.body(UserResponse.class);
 		} catch (RestClientResponseException exception) {
 			throw new UserServiceException(exception);
 		} catch (RestClientException exception) {
 			throw new UserServiceUnavailableException(exception);
 		}
 
-		saveCredentials(request.mail(), request.password());
+		if (user == null || user.id() == null) {
+			throw new IllegalStateException("The user service response did not contain a user ID.");
+		}
+		saveCredentials(user.id(), request.mail(), request.password());
 	}
 
 	@Transactional(readOnly = true)
@@ -93,20 +101,20 @@ public class AuthService {
 				.filter(credentials -> passwordEncoder.matches(request.password(), credentials.getPasswordHash()))
 				.orElseThrow(InvalidCredentialsException::new);
 
-		JwtTokenService.IssuedTokenPair tokens = jwtTokenService.issueTokenPair(auth.getEmail());
+		JwtTokenService.IssuedTokenPair tokens = jwtTokenService.issueTokenPair(auth.getId());
 		return new LoginResponse(
 				tokens.accessToken(),
 				tokens.refreshToken(),
 				"Bearer",
 				jwtTokenService.accessTokenExpiresIn(),
 				jwtTokenService.refreshTokenExpiresIn(),
-				auth.getEmail());
+				auth.getId());
 	}
 
 	@Transactional(readOnly = true)
 	public RefreshTokenResponse refresh(@Valid RefreshTokenRequest request) {
-		String email = jwtTokenService.validateRefreshToken(request.refreshToken());
-		JwtTokenService.IssuedTokenPair tokens = jwtTokenService.issueTokenPair(email);
+		UUID userId = jwtTokenService.validateRefreshToken(request.refreshToken());
+		JwtTokenService.IssuedTokenPair tokens = jwtTokenService.issueTokenPair(userId);
 		return new RefreshTokenResponse(
 				tokens.accessToken(),
 				tokens.refreshToken(),
@@ -117,8 +125,11 @@ public class AuthService {
 
 	@Transactional(readOnly = true)
 	public ValidateTokenResponse validateAccessToken(@Valid ValidateTokenRequest request) {
-		String email = jwtTokenService.validateAccessToken(request.accessToken());
-		return new ValidateTokenResponse(true, email);
+		UUID userId = jwtTokenService.validateAccessToken(request.accessToken());
+		String email = authRepository.findById(userId)
+				.map(Auth::getEmail)
+				.orElseThrow(TokenValidationException::new);
+		return new ValidateTokenResponse(email);
 	}
 
 }

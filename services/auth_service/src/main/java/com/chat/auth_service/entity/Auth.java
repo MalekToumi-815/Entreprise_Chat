@@ -5,8 +5,6 @@ import java.util.UUID;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
@@ -20,7 +18,6 @@ import jakarta.persistence.UniqueConstraint;
 public class Auth {
 
 	@Id
-	@GeneratedValue(strategy = GenerationType.UUID)
 	private UUID id;
 
 	@Column(nullable = false, length = 254)
@@ -32,7 +29,8 @@ public class Auth {
 	protected Auth() {
 	}
 
-	public Auth(String email, String passwordHash) {
+	public Auth(UUID id, String email, String passwordHash) {
+		this.id = id;
 		setEmail(email);
 		this.passwordHash = passwordHash;
 	}

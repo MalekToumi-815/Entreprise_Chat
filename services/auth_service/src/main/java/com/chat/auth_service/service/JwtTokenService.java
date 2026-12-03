@@ -3,7 +3,6 @@ package com.chat.auth_service.service;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Locale;
 import java.util.UUID;
 import java.util.function.Supplier;
 
@@ -32,7 +31,7 @@ import com.chat.auth_service.exception.TokenValidationException;
 @Service
 public class JwtTokenService {
 
-	private static final String EMAIL_CLAIM = "email";
+	private static final String USER_ID_CLAIM = "user_id";
 	private static final String TOKEN_TYPE_CLAIM = "token_type";
 	private static final String ACCESS_TOKEN_TYPE = "access";
 	private static final String REFRESH_TOKEN_TYPE = "refresh";
@@ -72,19 +71,19 @@ public class JwtTokenService {
 		this.issuer = issuer;
 	}
 
-	public IssuedTokenPair issueTokenPair(String email) {
-		String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
+	public IssuedTokenPair issueTokenPair(UUID userId) {
+		String userIdValue = userId.toString();
 		return new IssuedTokenPair(
-				issueToken(normalizedEmail, ACCESS_TOKEN_TYPE, accessTokenTtl),
-				issueToken(normalizedEmail, REFRESH_TOKEN_TYPE, refreshTokenTtl));
+				issueToken(userIdValue, ACCESS_TOKEN_TYPE, accessTokenTtl),
+				issueToken(userIdValue, REFRESH_TOKEN_TYPE, refreshTokenTtl));
 	}
 
-	public String validateAccessToken(String token) {
-		return extractEmail(token, ACCESS_TOKEN_TYPE, TokenValidationException::new);
+	public UUID validateAccessToken(String token) {
+		return extractUserId(token, ACCESS_TOKEN_TYPE, TokenValidationException::new);
 	}
 
-	public String validateRefreshToken(String token) {
-		return extractEmail(token, REFRESH_TOKEN_TYPE, InvalidRefreshTokenException::new);
+	public UUID validateRefreshToken(String token) {
+		return extractUserId(token, REFRESH_TOKEN_TYPE, InvalidRefreshTokenException::new);
 	}
 
 	public long accessTokenExpiresIn() {
@@ -95,15 +94,15 @@ public class JwtTokenService {
 		return refreshTokenTtl.toSeconds();
 	}
 
-	private String issueToken(String email, String tokenType, Duration lifetime) {
+	private String issueToken(String userId, String tokenType, Duration lifetime) {
 		Instant issuedAt = Instant.now();
 		JwtClaimsSet claims = JwtClaimsSet.builder()
 				.issuer(issuer)
-				.subject(email)
+				.subject(userId)
 				.issuedAt(issuedAt)
 				.expiresAt(issuedAt.plus(lifetime))
 				.id(UUID.randomUUID().toString())
-				.claim(EMAIL_CLAIM, email)
+				.claim(USER_ID_CLAIM, userId)
 				.claim(TOKEN_TYPE_CLAIM, tokenType)
 				.build();
 
@@ -111,18 +110,18 @@ public class JwtTokenService {
 		return jwtEncoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
 	}
 
-	private String extractEmail(
+	private UUID extractUserId(
 			String token,
 			String expectedTokenType,
 			Supplier<? extends RuntimeException> invalidTokenException) {
 		try {
 			Jwt jwt = jwtDecoder.decode(token);
-			String email = jwt.getClaimAsString(EMAIL_CLAIM);
+			String userId = jwt.getClaimAsString(USER_ID_CLAIM);
 			String tokenType = jwt.getClaimAsString(TOKEN_TYPE_CLAIM);
-			if (!expectedTokenType.equals(tokenType) || email == null || email.isBlank()) {
+			if (!expectedTokenType.equals(tokenType) || userId == null || userId.isBlank()) {
 				throw invalidTokenException.get();
 			}
-			return email;
+			return UUID.fromString(userId);
 		} catch (JwtException | IllegalArgumentException exception) {
 			throw invalidTokenException.get();
 		}

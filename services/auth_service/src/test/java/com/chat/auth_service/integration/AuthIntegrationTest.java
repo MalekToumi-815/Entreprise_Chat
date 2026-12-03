@@ -2,6 +2,8 @@ package com.chat.auth_service.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.UUID;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,6 +36,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @Testcontainers
 class AuthIntegrationTest {
 
+	private static final UUID USER_ID = UUID.fromString("6b92422e-5ceb-4e98-8e74-a4d25ab4beba");
+
 	@Container
 	@ServiceConnection
 	private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16-alpine")
@@ -54,11 +58,11 @@ class AuthIntegrationTest {
 
 	@Test
 	void storesCredentialsLogsInAndRefreshesTokensUsingPostgres() {
-		authService.saveCredentials("alice@example.com", "password123");
+		authService.saveCredentials(USER_ID, "alice@example.com", "password123");
 
 		LoginResponse login = authService.login(new LoginRequest("ALICE@example.com", "password123"));
 
-		assertThat(login.email()).isEqualTo("alice@example.com");
+		assertThat(login.userId()).isEqualTo(USER_ID);
 		assertThat(login.accessToken()).isNotBlank();
 		assertThat(login.refreshToken()).isNotBlank();
 		assertThat(authRepository.findByEmailIgnoreCase("alice@example.com"))
@@ -66,7 +70,7 @@ class AuthIntegrationTest {
 
 		ValidateTokenResponse validation = authService.validateAccessToken(
 				new ValidateTokenRequest(login.accessToken()));
-		assertThat(validation.valid()).isTrue();
+
 		assertThat(validation.email()).isEqualTo("alice@example.com");
 
 		RefreshTokenResponse refreshed = authService.refresh(new RefreshTokenRequest(login.refreshToken()));

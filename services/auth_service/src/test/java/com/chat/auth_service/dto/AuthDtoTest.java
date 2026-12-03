@@ -1,9 +1,11 @@
 package com.chat.auth_service.dto;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 import jakarta.validation.ConstraintViolation;
@@ -20,6 +22,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
 class AuthDtoTest {
+
+	private static final UUID USER_ID = UUID.fromString("6b92422e-5ceb-4e98-8e74-a4d25ab4beba");
 
 	private static ValidatorFactory validatorFactory;
 	private static Validator validator;
@@ -61,7 +65,7 @@ class AuthDtoTest {
 	@Test
 	void serializesLoginAndRefreshResponsesWithExpectedFields() throws Exception {
 		String loginJson = objectMapper.writeValueAsString(
-				new LoginResponse("access", "refresh", "bearer", 900, 86_400, "user@example.com"));
+				new LoginResponse("access", "refresh", "bearer", 900, 86_400, USER_ID));
 		String refreshJson = objectMapper.writeValueAsString(
 				new RefreshTokenResponse("new-access", "new-refresh", "bearer", 900, 86_400));
 
@@ -70,7 +74,8 @@ class AuthDtoTest {
 		assertTrue(loginJson.contains("\"token_type\":\"bearer\""));
 		assertTrue(loginJson.contains("\"access_token_expires_in\":900"));
 		assertTrue(loginJson.contains("\"refresh_token_expires_in\":86400"));
-		assertTrue(loginJson.contains("\"email\":\"user@example.com\""));
+		assertTrue(loginJson.contains("\"user_id\":\"" + USER_ID + "\""));
+		assertFalse(loginJson.contains("\"email\""));
 		assertTrue(refreshJson.contains("\"access_token\":\"new-access\""));
 		assertTrue(refreshJson.contains("\"refresh_token\":\"new-refresh\""));
 		assertTrue(refreshJson.contains("\"token_type\":\"bearer\""));
@@ -83,11 +88,11 @@ class AuthDtoTest {
 		ValidateTokenRequest request = objectMapper.readValue(
 				"{\"access_token\":\"access\"}", ValidateTokenRequest.class);
 		String responseJson = objectMapper.writeValueAsString(new ValidateTokenResponse(
-				true, "user@example.com"));
+				"user@example.com"));
 
 		assertEquals("access", request.accessToken());
-		assertTrue(responseJson.contains("\"valid\":true"));
 		assertTrue(responseJson.contains("\"email\":\"user@example.com\""));
+		assertFalse(responseJson.contains("\"user_id\""));
 	}
 
 	private Set<String> fields(Set<? extends ConstraintViolation<?>> violations) {
