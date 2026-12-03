@@ -19,6 +19,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -52,6 +53,9 @@ class ChatServiceTest {
 
 	@Mock
 	private UserChatRepository userChatRepository;
+
+	@Mock
+	private ApplicationEventPublisher eventPublisher;
 
 	@InjectMocks
 	private ChatService chatService;
@@ -173,9 +177,11 @@ class ChatServiceTest {
 		MessageResponse message = chatService.writeMessage(adminId, chatId, "Hello");
 
 		assertThat(message.authorId()).isEqualTo(adminId);
+		assertThat(message.authorNickname()).isEqualTo(adminId.toString());
 		assertThat(message.chatId()).isEqualTo(chatId);
 		assertThat(message.content()).isEqualTo("Hello");
 		assertThat(chat.getMessages()).hasSize(1);
+		verify(eventPublisher).publishEvent(message);
 		assertThatThrownBy(() -> chatService.writeMessage(adminId, chatId, "  "))
 				.isInstanceOf(InvalidMessageException.class);
 		assertThatThrownBy(() -> chatService.writeMessage(outsiderId, chatId, "Hello"))
@@ -200,6 +206,24 @@ class ChatServiceTest {
 		assertThat(pageableCaptor.getValue().getPageSize()).isEqualTo(20);
 		assertThat(pageableCaptor.getValue().getSort().getOrderFor("date").isDescending()).isTrue();
 		assertThat(pageableCaptor.getValue().getSort().getOrderFor("id")).isNotNull();
+	}
+
+	@Test
+	void includesAuthorNicknameInMessageHistory() {
+		UUID memberId = UUID.randomUUID();
+		UUID chatId = UUID.randomUUID();
+		Chat chat = group(memberId, memberId);
+		ReflectionTestUtils.setField(chat, "id", chatId);
+		Message message = new Message(memberId, chat, "Hello");
+		ReflectionTestUtils.setField(message, "id", UUID.randomUUID());
+		Pageable pageable = PageRequest.of(0, 20);
+		when(chatRepository.findById(chatId)).thenReturn(Optional.of(chat));
+		when(messageRepository.findByChatId(eq(chatId), any(Pageable.class)))
+				.thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(message), pageable, 1));
+
+		Page<MessageResponse> responses = chatService.getMessages(memberId, chatId, pageable);
+
+		assertThat(responses.getContent().get(0).authorNickname()).isEqualTo(memberId.toString());
 	}
 
 	@Test

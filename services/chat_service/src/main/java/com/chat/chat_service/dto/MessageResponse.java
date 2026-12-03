@@ -8,14 +8,16 @@ import com.chat.chat_service.entity.Message;
 public record MessageResponse(
 		UUID id,
 		UUID authorId,
+		String authorNickname,
 		UUID chatId,
 		String content,
 		LocalDateTime date) {
 
-	public static MessageResponse from(Message message, UUID chatId) {
+	public static MessageResponse from(Message message, UUID chatId, String authorNickname) {
 		return new MessageResponse(
 				message.getId(),
 				message.getAuthorId(),
+				authorNickname,
 				chatId,
 				message.getContent(),
 				message.getDate());
