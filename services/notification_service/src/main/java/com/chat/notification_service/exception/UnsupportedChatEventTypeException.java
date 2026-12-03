@@ -1,8 +1,10 @@
 package com.chat.notification_service.exception;
 
-public class UnsupportedChatEventTypeException extends RuntimeException {
+import org.springframework.amqp.AmqpRejectAndDontRequeueException;
+
+public class UnsupportedChatEventTypeException extends AmqpRejectAndDontRequeueException {
 
 	public UnsupportedChatEventTypeException(String eventType) {
-		super("Unsupported chat event type: " + eventType);
+		super("Unsupported or missing chat event type: " + eventType);
 	}
 }
