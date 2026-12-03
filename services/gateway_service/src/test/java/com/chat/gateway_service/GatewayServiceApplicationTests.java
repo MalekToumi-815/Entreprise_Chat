@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(properties = {
 		"auth-service.base-url=http://localhost:18081",
+		"gateway.internal-secret=test-internal-secret",
 		"user-service.base-url=http://localhost:18082",
 		"chat-service.base-url=http://localhost:18083",
 		"notification-service.base-url=http://localhost:18084"

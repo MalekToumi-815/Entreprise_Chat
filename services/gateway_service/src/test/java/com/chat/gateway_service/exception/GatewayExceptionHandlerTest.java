@@ -16,7 +16,7 @@ import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
 import org.springframework.web.server.ResponseStatusException;
 
-@SpringBootTest
+@SpringBootTest(properties = "gateway.internal-secret=test-internal-secret")
 class GatewayExceptionHandlerTest {
 
 	@Autowired

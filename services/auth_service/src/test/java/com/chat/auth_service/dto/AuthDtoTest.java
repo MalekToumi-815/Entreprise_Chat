@@ -88,11 +88,11 @@ class AuthDtoTest {
 		ValidateTokenRequest request = objectMapper.readValue(
 				"{\"access_token\":\"access\"}", ValidateTokenRequest.class);
 		String responseJson = objectMapper.writeValueAsString(new ValidateTokenResponse(
-				"user@example.com"));
+				USER_ID));
 
 		assertEquals("access", request.accessToken());
-		assertTrue(responseJson.contains("\"email\":\"user@example.com\""));
-		assertFalse(responseJson.contains("\"user_id\""));
+		assertTrue(responseJson.contains("\"user_id\":\"" + USER_ID + "\""));
+		assertFalse(responseJson.contains("\"email\""));
 	}
 
 	private Set<String> fields(Set<? extends ConstraintViolation<?>> violations) {

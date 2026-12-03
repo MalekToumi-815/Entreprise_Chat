@@ -71,7 +71,7 @@ class AuthIntegrationTest {
 		ValidateTokenResponse validation = authService.validateAccessToken(
 				new ValidateTokenRequest(login.accessToken()));
 
-		assertThat(validation.email()).isEqualTo("alice@example.com");
+		assertThat(validation.userId()).isEqualTo(USER_ID);
 
 		RefreshTokenResponse refreshed = authService.refresh(new RefreshTokenRequest(login.refreshToken()));
 		assertThat(refreshed.accessToken()).isNotEqualTo(login.accessToken());

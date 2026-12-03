@@ -126,10 +126,10 @@ public class AuthService {
 	@Transactional(readOnly = true)
 	public ValidateTokenResponse validateAccessToken(@Valid ValidateTokenRequest request) {
 		UUID userId = jwtTokenService.validateAccessToken(request.accessToken());
-		String email = authRepository.findById(userId)
-				.map(Auth::getEmail)
-				.orElseThrow(TokenValidationException::new);
-		return new ValidateTokenResponse(email);
+		if (!authRepository.existsById(userId)) {
+			throw new TokenValidationException();
+		}
+		return new ValidateTokenResponse(userId);
 	}
 
 }

@@ -112,7 +112,7 @@ class AuthControllerTest {
 	void validatesAccessTokenAndReturnsUserId() throws Exception {
 		ValidateTokenRequest request = new ValidateTokenRequest("access-token");
 		when(authService.validateAccessToken(request))
-				.thenReturn(new ValidateTokenResponse("alice@example.com"));
+				.thenReturn(new ValidateTokenResponse(USER_ID));
 
 		mockMvc.perform(post("/api/auth/validate")
 				.contentType(MediaType.APPLICATION_JSON)
@@ -120,8 +120,7 @@ class AuthControllerTest {
 						{"access_token":"access-token"}
 						"""))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.email").value("alice@example.com"))
-				.andExpect(jsonPath("$.user_id").doesNotExist());
+				.andExpect(jsonPath("$.user_id").value(USER_ID.toString()));
 
 		verify(authService).validateAccessToken(request);
 	}

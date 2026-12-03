@@ -1,4 +1,6 @@
 package com.chat.auth_service.dto;
 
-public record ValidateTokenResponse(String email) {
+import java.util.UUID;
+
+public record ValidateTokenResponse(UUID userId) {
 }

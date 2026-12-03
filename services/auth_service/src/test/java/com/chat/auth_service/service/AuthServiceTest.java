@@ -119,14 +119,13 @@ class AuthServiceTest {
 	}
 
 	@Test
-	void validatesAccessTokenAndReturnsEmail() {
-		Auth auth = new Auth(USER_ID, "user@example.com", "encoded-password");
+	void validatesAccessTokenAndReturnsUserId() {
 		when(jwtTokenService.validateAccessToken("access-token")).thenReturn(USER_ID);
-		when(authRepository.findById(USER_ID)).thenReturn(Optional.of(auth));
+		when(authRepository.existsById(USER_ID)).thenReturn(true);
 
 		ValidateTokenResponse response = authService.validateAccessToken(
 				new ValidateTokenRequest("access-token"));
 
-		assertThat(response).isEqualTo(new ValidateTokenResponse("user@example.com"));
+		assertThat(response).isEqualTo(new ValidateTokenResponse(USER_ID));
 	}
 }
