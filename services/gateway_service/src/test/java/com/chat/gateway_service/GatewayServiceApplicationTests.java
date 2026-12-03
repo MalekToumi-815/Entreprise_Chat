@@ -19,11 +19,12 @@ import reactor.core.publisher.Mono;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(properties = {
-		"auth-service.base-url=http://localhost:18081",
+		"SERVICES_HOST=service-host",
+		"AUTH_SERVICE_PORT=18081",
 		"gateway.internal-secret=test-internal-secret",
-		"user-service.base-url=http://localhost:18082",
-		"chat-service.base-url=http://localhost:18083",
-		"notification-service.base-url=http://localhost:18084"
+		"USER_SERVICE_PORT=18082",
+		"CHAT_SERVICE_PORT=18083",
+		"NOTIFICATION_SERVICE_PORT=18084"
 })
 class GatewayServiceApplicationTests {
 
@@ -42,10 +43,10 @@ class GatewayServiceApplicationTests {
 				"user-service",
 				"chat-service",
 				"notification-service");
-		assertThat(routes.get("auth-service").getUri()).isEqualTo(URI.create("http://localhost:18081"));
-		assertThat(routes.get("user-service").getUri()).isEqualTo(URI.create("http://localhost:18082"));
-		assertThat(routes.get("chat-service").getUri()).isEqualTo(URI.create("http://localhost:18083"));
-		assertThat(routes.get("notification-service").getUri()).isEqualTo(URI.create("http://localhost:18084"));
+		assertThat(routes.get("auth-service").getUri()).isEqualTo(URI.create("http://service-host:18081"));
+		assertThat(routes.get("user-service").getUri()).isEqualTo(URI.create("http://service-host:18082"));
+		assertThat(routes.get("chat-service").getUri()).isEqualTo(URI.create("http://service-host:18083"));
+		assertThat(routes.get("notification-service").getUri()).isEqualTo(URI.create("http://service-host:18084"));
 
 		assertRouteMatches(routes.get("auth-service"), "/api/auth/login");
 		assertRouteMatches(routes.get("user-service"), "/api/users/123");
