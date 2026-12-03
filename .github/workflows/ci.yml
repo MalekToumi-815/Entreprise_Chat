@@ -35,15 +35,10 @@ jobs:
         run: chmod +x mvnw
         if: hashFiles(format('services/{0}/mvnw', matrix.service)) != ''
 
-      - name: Install user_service DTO dependency
-        run: ./mvnw -B -f ../user_service/pom.xml -Dmaven.test.skip=true -Dspring-boot.repackage.skip=true install
-        if: matrix.service == 'auth_service'
-
       - name: Compile and run tests
         run: |
-          # TODO: Remove -DexcludedGroups=spring-boot once CI can start every service context.
           if [ -f "./mvnw" ]; then
-            ./mvnw -B clean test -DexcludedGroups=spring-boot -Dsurefire.failIfNoSpecifiedTests=false
+            ./mvnw -B clean test -Dsurefire.failIfNoSpecifiedTests=false
           else
-            mvn -B clean test -DexcludedGroups=spring-boot -Dsurefire.failIfNoSpecifiedTests=false
+            mvn -B clean test -Dsurefire.failIfNoSpecifiedTests=false
           fi

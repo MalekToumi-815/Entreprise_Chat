@@ -9,7 +9,6 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-@Tag("spring-boot")
 @SpringBootTest(properties = {
 		"spring.datasource.url=jdbc:postgresql://localhost:5432/auth_service_test",
 		"spring.datasource.username=test",
