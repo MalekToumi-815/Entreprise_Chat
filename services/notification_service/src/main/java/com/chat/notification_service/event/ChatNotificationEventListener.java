@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 
 import com.chat.notification_service.client.UserServiceClient;
 import com.chat.notification_service.config.RabbitMQConfiguration;
+import com.chat.notification_service.exception.RecipientUserLookupException;
 import com.chat.notification_service.exception.UnsupportedChatEventTypeException;
 
 @Component
@@ -29,14 +30,23 @@ public class ChatNotificationEventListener {
 			case ChatNotificationEvent.USER_INVITED -> "invitation";
 			case ChatNotificationEvent.USER_KICKED -> "removal";
 			case ChatNotificationEvent.USER_LEFT -> "leave";
-			default -> throw new UnsupportedChatEventTypeException(eventType);
+			default -> {
+				log.warn("Unsupported chat notification event eventId={} eventType={}",
+						event.eventId(), eventType);
+				throw new UnsupportedChatEventTypeException(eventType);
+			}
 		};
-		String recipientMail = userServiceClient.getMail(event.recipientUserId());
 
-		log.info(
-				"Simulating {} notification email: chatId={} recipientMail={}",
-				notificationType,
-				event.chatId(),
-				recipientMail);
+		log.info("Processing {} notification event eventId={} chatId={} recipientUserId={}",
+				notificationType, event.eventId(), event.chatId(), event.recipientUserId());
+		try {
+			userServiceClient.getMail(event.recipientUserId());
+		} catch (RecipientUserLookupException exception) {
+			log.error("Failed to resolve notification recipient eventId={} recipientUserId={}",
+					event.eventId(), event.recipientUserId(), exception);
+			throw exception;
+		}
+		log.info("Simulated {} notification email eventId={} chatId={} recipientUserId={}",
+				notificationType, event.eventId(), event.chatId(), event.recipientUserId());
 	}
 }
