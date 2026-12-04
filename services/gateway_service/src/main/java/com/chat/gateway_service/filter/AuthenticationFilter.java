@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
@@ -24,6 +26,7 @@ import reactor.core.publisher.Mono;
 @Component
 public class AuthenticationFilter implements GlobalFilter, Ordered {
 
+	private static final Logger log = LoggerFactory.getLogger(AuthenticationFilter.class);
 	private static final String CORRELATION_ID_HEADER = "X-Correlation-Id";
 	private static final String INTERNAL_SECRET_HEADER = "X-Internal-Secret";
 	private static final String USER_ID_HEADER = "X_USER_ID";
@@ -55,6 +58,7 @@ public class AuthenticationFilter implements GlobalFilter, Ordered {
 
 		String token = extractToken(request);
 		if (token == null) {
+			log.warn("[{}] Authentication failed: missing token", correlationId);
 			return Mono.error(new UnauthenticatedException());
 		}
 
@@ -80,20 +84,37 @@ public class AuthenticationFilter implements GlobalFilter, Ordered {
 			ClientResponse response,
 			String correlationId) {
 		if (!response.statusCode().is2xxSuccessful()) {
+			log.warn("[{}] Auth service token validation returned status {}",
+					correlationId, response.statusCode().value());
 			return relayAuthError(exchange, response);
 		}
 		return response.bodyToMono(new ParameterizedTypeReference<Map<String, String>>() {
 		})
-				.switchIfEmpty(Mono.error(new IllegalStateException(
-						"The auth service returned an empty token validation response.")))
+				.doOnError(exception -> log.warn(
+						"[{}] Auth service returned an invalid token validation response", correlationId))
+				.switchIfEmpty(Mono.defer(() -> {
+					log.warn("[{}] Auth service returned an empty token validation response", correlationId);
+					return Mono.error(new IllegalStateException(
+							"The auth service returned an empty token validation response."));
+				}))
 				.flatMap(validation -> {
 					String userId = validation.get("user_id");
 					if (userId == null || userId.isBlank()) {
+						log.warn("[{}] Auth service token validation response did not contain a user ID",
+								correlationId);
 						return Mono.error(new IllegalStateException(
 								"The auth service validation response did not contain a user ID."));
 					}
+					String normalizedUserId;
+					try {
+						normalizedUserId = UUID.fromString(userId).toString();
+					} catch (IllegalArgumentException exception) {
+						log.warn("[{}] Auth service token validation response contained an invalid user ID",
+								correlationId);
+						return Mono.error(exception);
+					}
 					ServerHttpRequest authenticatedRequest = addTrustedHeaders(
-							request, correlationId, UUID.fromString(userId).toString());
+							request, correlationId, normalizedUserId);
 					return chain.filter(exchange.mutate().request(authenticatedRequest).build());
 				});
 	}
