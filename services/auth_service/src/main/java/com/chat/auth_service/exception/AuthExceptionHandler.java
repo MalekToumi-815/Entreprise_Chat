@@ -1,5 +1,7 @@
 package com.chat.auth_service.exception;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ProblemDetail;
@@ -12,6 +14,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
  */
 @RestControllerAdvice
 public class AuthExceptionHandler {
+
+	private static final Logger log = LoggerFactory.getLogger(AuthExceptionHandler.class);
 
 	@ExceptionHandler(InvalidCredentialsException.class)
 	public ProblemDetail handleInvalidCredentials(InvalidCredentialsException exception) {
@@ -36,12 +40,18 @@ public class AuthExceptionHandler {
 
 	@ExceptionHandler(AuthCredentialsSaveException.class)
 	public ProblemDetail handleCredentialsSave(AuthCredentialsSaveException exception) {
+		log.error("Failed to save authentication credentials", exception);
 		return problem(HttpStatus.INTERNAL_SERVER_ERROR, "Credentials could not be saved", exception.getMessage(),
 				"CREDENTIALS_SAVE_FAILED");
 	}
 
 	@ExceptionHandler(UserServiceException.class)
 	public ResponseEntity<byte[]> handleUserService(UserServiceException exception) {
+		if (exception.getStatus().is5xxServerError()) {
+			log.error("User service returned status {}", exception.getStatus().value(), exception);
+		} else if (exception.getStatus().is4xxClientError()) {
+			log.warn("Signup rejected by user service with status {}", exception.getStatus().value());
+		}
 		HttpHeaders headers = new HttpHeaders();
 		if (exception.getContentType() != null) {
 			headers.setContentType(exception.getContentType());
@@ -51,6 +61,7 @@ public class AuthExceptionHandler {
 
 	@ExceptionHandler(UserServiceUnavailableException.class)
 	public ProblemDetail handleUnavailableUserService(UserServiceUnavailableException exception) {
+		log.error("User service unavailable during signup", exception);
 		return problem(HttpStatus.SERVICE_UNAVAILABLE, "User service unavailable", exception.getMessage(),
 				"USER_SERVICE_UNAVAILABLE");
 	}
