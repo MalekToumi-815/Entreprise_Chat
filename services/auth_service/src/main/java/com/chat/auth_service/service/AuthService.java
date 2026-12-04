@@ -8,6 +8,8 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -39,6 +41,8 @@ import com.chat.auth_service.repository.AuthRepository;
 @Validated
 public class AuthService {
 
+	private static final Logger log = LoggerFactory.getLogger(AuthService.class);
+
 	private final AuthRepository authRepository;
 	private final PasswordEncoder passwordEncoder;
 	private final JwtTokenService jwtTokenService;
@@ -62,6 +66,7 @@ public class AuthService {
 			@NotBlank @Size(min = 8, max = 100) String password) {
 		String normalizedEmail = email.trim().toLowerCase(Locale.ROOT);
 		if (authRepository.existsByEmailIgnoreCase(normalizedEmail)) {
+			log.warn("Signup rejected: duplicate account");
 			throw new DuplicateEmailException();
 		}
 
@@ -69,6 +74,7 @@ public class AuthService {
 		try {
 			authRepository.saveAndFlush(auth);
 		} catch (DataIntegrityViolationException exception) {
+			log.warn("Signup rejected: duplicate account");
 			throw new DuplicateEmailException();
 		} catch (DataAccessException exception) {
 			throw new AuthCredentialsSaveException(exception);
@@ -93,15 +99,23 @@ public class AuthService {
 			throw new IllegalStateException("The user service response did not contain a user ID.");
 		}
 		saveCredentials(user.id(), request.mail(), request.password());
+		log.info("Signup succeeded for userId {}", user.id());
 	}
 
 	@Transactional(readOnly = true)
 	public LoginResponse login(@Valid LoginRequest request) {
-		Auth auth = authRepository.findByEmailIgnoreCase(request.email().trim())
-				.filter(credentials -> passwordEncoder.matches(request.password(), credentials.getPasswordHash()))
-				.orElseThrow(InvalidCredentialsException::new);
+		Auth auth;
+		try {
+			auth = authRepository.findByEmailIgnoreCase(request.email().trim())
+					.filter(credentials -> passwordEncoder.matches(request.password(), credentials.getPasswordHash()))
+					.orElseThrow(InvalidCredentialsException::new);
+		} catch (InvalidCredentialsException exception) {
+			log.warn("Login failed for credentials for email {}", request.email());
+			throw exception;
+		}
 
 		JwtTokenService.IssuedTokenPair tokens = jwtTokenService.issueTokenPair(auth.getId());
+		log.info("Login succeeded for userId {}", auth.getId());
 		return new LoginResponse(
 				tokens.accessToken(),
 				tokens.refreshToken(),
@@ -125,10 +139,18 @@ public class AuthService {
 
 	@Transactional(readOnly = true)
 	public ValidateTokenResponse validateAccessToken(@Valid ValidateTokenRequest request) {
-		UUID userId = jwtTokenService.validateAccessToken(request.accessToken());
+		UUID userId;
+		try {
+			userId = jwtTokenService.validateAccessToken(request.accessToken());
+		} catch (TokenValidationException exception) {
+			log.warn("Access-token validation failed: token is invalid, expired, malformed, or has invalid claims");
+			throw exception;
+		}
 		if (!authRepository.existsById(userId)) {
+			log.warn("Access-token validation failed: no account is associated with the token");
 			throw new TokenValidationException();
 		}
+		log.debug("Access-token validation succeeded for userId {}", userId);
 		return new ValidateTokenResponse(userId);
 	}
 
