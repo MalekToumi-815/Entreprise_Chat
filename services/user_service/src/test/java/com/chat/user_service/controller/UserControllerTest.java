@@ -49,6 +49,7 @@ class UserControllerTest {
 				.thenReturn(user);
 
 		mockMvc.perform(post("/api/users")
+				.header("X-Internal-Secret", "b656adf412a34c2dfbf5d6e25ae67bf3ceea05d15b2c0b46ac94bf88fc7c555b")
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
 						{"nickname":"alice","mail":"alice@example.com","password":"password123"}
@@ -64,7 +65,8 @@ class UserControllerTest {
 		UUID id = UUID.randomUUID();
 		when(userService.getUser(id)).thenReturn(new UserResponse(id, "alice", "alice@example.com"));
 
-		mockMvc.perform(get("/api/users/{id}", id))
+		mockMvc.perform(get("/api/users/{id}", id)
+				.header("X-Internal-Secret", "b656adf412a34c2dfbf5d6e25ae67bf3ceea05d15b2c0b46ac94bf88fc7c555b"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.id").value(id.toString()))
 				.andExpect(jsonPath("$.nickname").value("alice"));
@@ -76,7 +78,8 @@ class UserControllerTest {
 		when(userService.getUserByNickname("alice"))
 				.thenReturn(new UserResponse(id, "alice", "alice@example.com"));
 
-		mockMvc.perform(get("/api/users/by-nickname/{nickname}", "alice"))
+		mockMvc.perform(get("/api/users/by-nickname/{nickname}", "alice")
+				.header("X-Internal-Secret", "b656adf412a34c2dfbf5d6e25ae67bf3ceea05d15b2c0b46ac94bf88fc7c555b"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.id").value(id.toString()))
 				.andExpect(jsonPath("$.mail").value("alice@example.com"));
@@ -91,6 +94,7 @@ class UserControllerTest {
 				.thenReturn(new PageImpl<>(List.of(user), pageable, 3));
 
 		mockMvc.perform(get("/api/users")
+				.header("X-Internal-Secret", "b656adf412a34c2dfbf5d6e25ae67bf3ceea05d15b2c0b46ac94bf88fc7c555b")
 				.param("nickname", "ali")
 				.param("mail", "example.com")
 				.param("page", "1")
@@ -112,6 +116,7 @@ class UserControllerTest {
 				.thenReturn(user);
 
 		mockMvc.perform(put("/api/users/{id}", id)
+				.header("X-Internal-Secret", "b656adf412a34c2dfbf5d6e25ae67bf3ceea05d15b2c0b46ac94bf88fc7c555b")
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
 						{"nickname":"alice-updated","mail":"alice@example.com"}
@@ -124,6 +129,7 @@ class UserControllerTest {
 	@Test
 	void rejectsInvalidCreateRequestBeforeCallingService() throws Exception {
 		mockMvc.perform(post("/api/users")
+				.header("X-Internal-Secret", "b656adf412a34c2dfbf5d6e25ae67bf3ceea05d15b2c0b46ac94bf88fc7c555b")
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
 						{"nickname":" ","mail":"not-an-email","password":"short"}
@@ -139,7 +145,8 @@ class UserControllerTest {
 		UUID id = UUID.randomUUID();
 		when(userService.getUser(id)).thenThrow(new UserNotFoundException());
 
-		mockMvc.perform(get("/api/users/{id}", id))
+		mockMvc.perform(get("/api/users/{id}", id)
+				.header("X-Internal-Secret", "b656adf412a34c2dfbf5d6e25ae67bf3ceea05d15b2c0b46ac94bf88fc7c555b"))
 				.andExpect(status().isNotFound())
 				.andExpect(jsonPath("$.code").value("USER_NOT_FOUND"));
 

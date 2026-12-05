@@ -225,7 +225,9 @@ class ChatControllerTest {
 
 	private org.springframework.test.web.servlet.ResultActions performWithUserId(
 			org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder request) throws Exception {
-		return mockMvc.perform(request.header("X_USER_ID", UUID.randomUUID().toString()));
+		return mockMvc.perform(request
+				.header("X-Internal-Secret", "b656adf412a34c2dfbf5d6e25ae67bf3ceea05d15b2c0b46ac94bf88fc7c555b")
+				.header("X_USER_ID", UUID.randomUUID().toString()));
 	}
 
 }

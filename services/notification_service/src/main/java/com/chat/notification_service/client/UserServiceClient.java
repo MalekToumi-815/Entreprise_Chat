@@ -21,6 +21,19 @@ public class UserServiceClient {
 		this.restClient = restClientBuilder.baseUrl(baseUrl).build();
 	}
 
+	public UserServiceClient(
+			RestClient.Builder restClientBuilder,
+			@Value("${user-service.base-url}") String baseUrl,
+			@Value("${internal.shared-secret}") String internalSecret) {
+		if (internalSecret.isBlank()) {
+			throw new IllegalArgumentException("The internal shared secret must not be blank.");
+		}
+		this.restClient = restClientBuilder
+				.baseUrl(baseUrl)
+				.defaultHeader("X-Internal-Secret", internalSecret)
+				.build();
+	}
+
 	public String getMail(UUID userId) {
 		if (userId == null) {
 			throw new RecipientUserLookupException(null, new IllegalArgumentException("User ID must not be null"));
