@@ -1,0 +1,146 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: entreprise-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: ${CORE_DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${CORE_DB_PASS:-postgres}
+    ports:
+      - "${CORE_DB_PUBLISH_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init-databases.sql:/docker-entrypoint-initdb.d/01-init-databases.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${CORE_DB_USER:-postgres} -d postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: entreprise-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-guest}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS:-guest}
+    ports:
+      - "${RABBITMQ_PUBLISH_PORT:-5672}:5672"
+      - "${RABBITMQ_MANAGEMENT_PUBLISH_PORT:-15672}:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  auth-service:
+    build:
+      context: ./services/auth_service
+    container_name: entreprise-auth-service
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      AUTH_SERVICE_PORT: 8081
+      USER_SERVICE_BASE_URL: http://user-service:8082
+      CORE_DB_HOST: postgres
+      CORE_DB_PORT: 5432
+      RABBITMQ_HOST: rabbitmq
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    expose:
+      - "8081"
+
+  user-service:
+    build:
+      context: ./services/user_service
+    container_name: entreprise-user-service
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      USER_SERVICE_PORT: 8082
+      CORE_DB_HOST: postgres
+      CORE_DB_PORT: 5432
+      RABBITMQ_HOST: rabbitmq
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    expose:
+      - "8082"
+
+  chat-service:
+    build:
+      context: ./services/chat_service
+    container_name: entreprise-chat-service
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      CHAT_SERVICE_PORT: 8083
+      CORE_DB_HOST: postgres
+      CORE_DB_PORT: 5432
+      RABBITMQ_HOST: rabbitmq
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    expose:
+      - "8083"
+
+  notification-service:
+    build:
+      context: ./services/notification_service
+    container_name: entreprise-notification-service
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NOTIFICATION_SERVICE_PORT: 8084
+      USER_SERVICE_BASE_URL: http://user-service:8082
+      RABBITMQ_HOST: rabbitmq
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    expose:
+      - "8084"
+
+  gateway-service:
+    build:
+      context: ./services/gateway_service
+    container_name: entreprise-gateway-service
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      GATEWAY_PORT: 8080
+      AUTH_SERVICE_BASE_URL: http://auth-service:8081
+      USER_SERVICE_BASE_URL: http://user-service:8082
+      CHAT_SERVICE_BASE_URL: http://chat-service:8083
+      NOTIFICATION_SERVICE_BASE_URL: http://notification-service:8084
+    depends_on:
+      auth-service:
+        condition: service_started
+      user-service:
+        condition: service_started
+      chat-service:
+        condition: service_started
+      notification-service:
+        condition: service_started
+    ports:
+      - "${GATEWAY_PUBLISH_PORT:-8080}:8080"
+
+volumes:
+  postgres_data:
+  rabbitmq_data:
