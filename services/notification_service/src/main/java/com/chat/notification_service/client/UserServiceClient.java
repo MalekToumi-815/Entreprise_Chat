@@ -17,12 +17,6 @@ public class UserServiceClient {
 
 	public UserServiceClient(
 			RestClient.Builder restClientBuilder,
-			@Value("${user-service.base-url}") String baseUrl) {
-		this.restClient = restClientBuilder.baseUrl(baseUrl).build();
-	}
-
-	public UserServiceClient(
-			RestClient.Builder restClientBuilder,
 			@Value("${user-service.base-url}") String baseUrl,
 			@Value("${internal.shared-secret}") String internalSecret) {
 		if (internalSecret.isBlank()) {

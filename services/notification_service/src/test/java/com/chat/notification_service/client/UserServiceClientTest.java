@@ -24,7 +24,8 @@ class UserServiceClientTest {
 		UUID userId = UUID.randomUUID();
 		RestClient.Builder builder = RestClient.builder();
 		MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-		UserServiceClient client = new UserServiceClient(builder, "http://user-service");
+		UserServiceClient client = new UserServiceClient(
+				builder, "http://user-service", "test-internal-shared-secret");
 
 		server.expect(requestTo("http://user-service/api/users/" + userId))
 				.andExpect(method(HttpMethod.GET))
@@ -41,7 +42,8 @@ class UserServiceClientTest {
 		UUID userId = UUID.randomUUID();
 		RestClient.Builder builder = RestClient.builder();
 		MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
-		UserServiceClient client = new UserServiceClient(builder, "http://user-service");
+		UserServiceClient client = new UserServiceClient(
+				builder, "http://user-service", "test-internal-shared-secret");
 
 		server.expect(requestTo("http://user-service/api/users/" + userId))
 				.andRespond(withServerError());

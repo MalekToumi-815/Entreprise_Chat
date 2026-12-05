@@ -45,7 +45,7 @@ class AuthControllerTest {
 		CreateUserRequest request = new CreateUserRequest("alice", "alice@example.com", "password123");
 
 		mockMvc.perform(post("/api/auth/signup")
-				.header("X-Internal-Secret", "b656adf412a34c2dfbf5d6e25ae67bf3ceea05d15b2c0b46ac94bf88fc7c555b")
+				.header("X-Internal-Secret", "test-internal-shared-secret")
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
 						{"nickname":"alice","mail":"alice@example.com","password":"password123"}
@@ -58,7 +58,7 @@ class AuthControllerTest {
 	@Test
 	void rejectsInvalidSignupRequestBeforeCallingService() throws Exception {
 		mockMvc.perform(post("/api/auth/signup")
-				.header("X-Internal-Secret", "b656adf412a34c2dfbf5d6e25ae67bf3ceea05d15b2c0b46ac94bf88fc7c555b")
+				.header("X-Internal-Secret", "test-internal-shared-secret")
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
 						{"nickname":"a","mail":"invalid","password":"short"}
@@ -75,7 +75,7 @@ class AuthControllerTest {
 				"access-token", "refresh-token", "Bearer", 900, 86_400, USER_ID));
 
 		mockMvc.perform(post("/api/auth/login")
-				.header("X-Internal-Secret", "b656adf412a34c2dfbf5d6e25ae67bf3ceea05d15b2c0b46ac94bf88fc7c555b")
+				.header("X-Internal-Secret", "test-internal-shared-secret")
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
 						{"email":"alice@example.com","password":"password123"}
@@ -98,7 +98,7 @@ class AuthControllerTest {
 				"new-access-token", "new-refresh-token", "Bearer", 900, 86_400));
 
 		mockMvc.perform(post("/api/auth/refresh")
-				.header("X-Internal-Secret", "b656adf412a34c2dfbf5d6e25ae67bf3ceea05d15b2c0b46ac94bf88fc7c555b")
+				.header("X-Internal-Secret", "test-internal-shared-secret")
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
 						{"refresh_token":"old-refresh-token"}
@@ -119,7 +119,7 @@ class AuthControllerTest {
 				.thenReturn(new ValidateTokenResponse(USER_ID));
 
 		mockMvc.perform(post("/api/auth/validate")
-				.header("X-Internal-Secret", "b656adf412a34c2dfbf5d6e25ae67bf3ceea05d15b2c0b46ac94bf88fc7c555b")
+				.header("X-Internal-Secret", "test-internal-shared-secret")
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
 						{"access_token":"access-token"}
