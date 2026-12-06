@@ -11,7 +11,7 @@ Keep the implementation focused: React, Vite, plain CSS, browser `fetch`, and lo
 
 ## Working Rules
 
-- Implement one phase per prompt. Complete its acceptance checks, update the tracker, and stop before starting the next phase unless asked to continue.
+- Implement one phase per prompt. Complete its acceptance checks, update the tracker, and stop before starting the next phase unless asked to continue. A phase may be skipped when explicitly requested; mark it `Undone` and prepare the next phase without treating the skipped phase as complete.
 - Do not implement the whole frontend in one pass.
 - Do not Dockerize the frontend: no frontend Dockerfile, Compose service, or frontend container. Run it locally with Vite and proxy API/WebSocket traffic to the existing gateway.
 - After each phase, record what changed, validation results, and any blocker in the tracker below.
@@ -53,7 +53,7 @@ Messages are also broadcast over STOMP at `/ws`. Subscribe to `/topic/chats/{cha
 
 ## Phases
 
-Each phase is a separate implementation prompt. Do not begin the next phase until the current phase is validated and its status is updated.
+Each phase is a separate implementation prompt. Do not begin the next phase until the current phase is validated and marked `Done`, or explicitly marked `Undone` when skipped.
 
 ### Phase 0 — Backend readiness and product naming
 
@@ -173,8 +173,8 @@ Update this table after every implementation prompt. Keep completed phases marke
 | 6 — Chat list and selection | Done | Authenticated workspace now renders the user's chats, selects the first available chat, and updates the center header on selection. Added loading, empty-with-create-action, and retryable error states. Current user appears above “Your Space”; removed the welcome banner and constrained desktop/tablet chat layout to the viewport. Browser mocks verified empty state, list selection, and selecting a newly created chat. |
 | 7 — New-chat dialog | Done | Added Group and Private creation. Private recipient search is debounced and paginated through `/api/users?nickname=...&page=...&size=10`, excludes the current user, and supports selection. Uses the existing group/private POST contracts; successful chats are inserted and selected, while failures keep dialog values. Browser mocks verified pagination, self-exclusion, and both request payloads. `npm run lint` and `npm run build` pass; no live backend run. |
 | 8 — Message history and sending | Done | Selected chats load paginated history (`size=20`), reverse newest-first API pages into chronological order, and prepend older pages while preserving the scroll position. Added empty/loading/error/retry states and a per-chat composer; blank messages are disabled, sends show pending/errors, and successful responses append in order. Browser mocks verified page order, older-page loading, blank prevention, and the POST payload/result. `npm run lint` and `npm run build` pass; no live backend run. |
-| 9 — Realtime messages | Not started | |
-| 10 — Members and invitations | Not started | |
+| 9 — Realtime messages | Undone | Skipped by request; not implemented and acceptance checks are incomplete. |
+| 10 — Members and invitations | Done | Authenticated workspace loads and displays selected-chat members, identifies the group admin, and only enables invitations for that admin. Invite dialog supports paginated nickname search, excludes the current user and existing members, submits selected IDs, and reloads members after success. `npm run lint` and `npm run build` pass; no live backend run. |
 | 11 — Final polish and verification | Not started | |
 
 ## Overall Completion Criteria

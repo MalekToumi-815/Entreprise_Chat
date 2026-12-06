@@ -39,7 +39,7 @@
   display: grid;
   place-items: center;
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: 13px;
+  font-size: 15px;
   letter-spacing: -1px;
   box-shadow: inset 0 0 14px rgba(211, 179, 107, 0.08);
 }
@@ -48,7 +48,7 @@
   color: var(--color-text);
   display: flex;
   gap: 5px;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.15em;
 }
@@ -67,7 +67,7 @@
 .secure-label,
 .note-kicker,
 .group-card-label {
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.16em;
 }
@@ -115,7 +115,7 @@
   max-width: 410px;
   margin: 28px 0 0;
   color: #a4a49d;
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.8;
 }
 
@@ -224,7 +224,7 @@
 .card-eyebrow {
   margin-bottom: 10px;
   text-align: center;
-  font-size: 8px;
+  font-size: 10px;
 }
 
 .access-card h2 {
@@ -241,7 +241,7 @@
 .card-copy {
   margin: 8px 0 16px;
   color: var(--color-muted);
-  font-size: 12px;
+  font-size: 14px;
   line-height: 1.6;
   text-align: center;
 }
@@ -263,7 +263,7 @@
   color: #c3c0b6;
   display: grid;
   gap: 6px;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -276,7 +276,7 @@
   color: var(--color-text);
   background: rgba(3, 4, 3, 0.38);
   font: inherit;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 400;
 }
 
@@ -302,7 +302,7 @@
 
 .auth-feedback {
   margin: 0;
-  font-size: 9px;
+  font-size: 11px;
   line-height: 1.5;
 }
 
@@ -330,7 +330,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 700;
   transition: filter 160ms ease, transform 160ms ease;
 }
@@ -353,7 +353,7 @@
   margin: 12px 0 0;
   color: #a4a49d;
   text-align: center;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .auth-switch button,
@@ -384,12 +384,12 @@
   margin-top: auto;
   padding-top: 10px;
   color: #929188;
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .card-footer {
   margin-top: 28px;
-  font-size: 8px;
+  font-size: 10px;
 }
 
 .auth-footer {
@@ -400,7 +400,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 8px;
+  font-size: 10px;
 }
 
 .chat-screen {
@@ -413,7 +413,7 @@
   color: var(--color-gold-light);
   display: grid;
   place-items: center;
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .retry-data-button {
@@ -424,7 +424,7 @@
   color: #f0c2bc;
   background: rgba(240, 168, 160, 0.07);
   cursor: pointer;
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .retry-data-button:hover {
@@ -441,7 +441,7 @@
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  font-size: 8px;
+  font-size: 10px;
 }
 
 .preview-status > span,
@@ -460,7 +460,7 @@
   color: #b7b5ab;
   background: transparent;
   cursor: pointer;
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .text-button:hover {
@@ -525,7 +525,7 @@
 
 .sidebar-user-copy > span {
   color: var(--color-gold);
-  font-size: 7px;
+  font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.14em;
 }
@@ -533,7 +533,7 @@
 .sidebar-user-copy strong {
   overflow: hidden;
   color: #e6e2d8;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -550,7 +550,7 @@
 .panel-heading .eyebrow,
 .members-heading .eyebrow {
   margin-bottom: 6px;
-  font-size: 8px;
+  font-size: 10px;
 }
 
 .panel-heading h2,
@@ -586,7 +586,7 @@
   border-radius: 5px;
   color: #797a74;
   background: rgba(255, 255, 255, 0.018);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .chat-list {
@@ -634,7 +634,7 @@ button.chat-row:hover:not(.is-active) {
   background: #303632;
   display: inline-grid;
   place-items: center;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.04em;
 }
@@ -676,13 +676,13 @@ button.chat-row:hover:not(.is-active) {
 
 .chat-row-title {
   color: #e6e4dc;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
 }
 
 .chat-row-detail {
   color: #85867e;
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .unread-count {
@@ -693,7 +693,7 @@ button.chat-row:hover:not(.is-active) {
   background: var(--color-gold);
   display: grid;
   place-items: center;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
 }
 
@@ -705,14 +705,14 @@ button.chat-row:hover:not(.is-active) {
 
 .note-kicker {
   color: var(--color-gold);
-  font-size: 8px;
+  font-size: 10px;
 }
 
 .sidebar-note p {
   margin: 7px 0 0;
   color: #8d8d85;
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: 13px;
+  font-size: 15px;
   line-height: 1.45;
 }
 
@@ -727,7 +727,7 @@ button.chat-row:hover:not(.is-active) {
   max-width: 310px;
   margin: 0;
   color: #85867e;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.7;
 }
 
@@ -756,13 +756,13 @@ button.chat-row:hover:not(.is-active) {
 
 .conversation-name {
   color: #f0eee8;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 600;
 }
 
 .conversation-meta {
   color: #898a82;
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .secure-label {
@@ -771,7 +771,7 @@ button.chat-row:hover:not(.is-active) {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font-size: 8px;
+  font-size: 10px;
 }
 
 .secure-label > span {
@@ -796,7 +796,7 @@ button.chat-row:hover:not(.is-active) {
 .message-state {
   margin: auto;
   color: #92928a;
-  font-size: 11px;
+  font-size: 13px;
   line-height: 1.6;
   text-align: center;
 }
@@ -818,7 +818,7 @@ button.chat-row:hover:not(.is-active) {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .older-messages-button {
@@ -828,7 +828,7 @@ button.chat-row:hover:not(.is-active) {
   border-radius: 4px;
   color: var(--color-gold-light);
   background: rgba(211, 179, 107, 0.06);
-  font-size: 9px;
+  font-size: 11px;
   cursor: pointer;
 }
 
@@ -843,7 +843,7 @@ button.chat-row:hover:not(.is-active) {
   align-items: center;
   justify-content: center;
   gap: 11px;
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.15em;
 }
@@ -861,7 +861,7 @@ button.chat-row:hover:not(.is-active) {
   border-radius: 20px;
   color: #a6a296;
   background: rgba(211, 179, 107, 0.045);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .message-line {
@@ -874,7 +874,7 @@ button.chat-row:hover:not(.is-active) {
 .message-line .avatar {
   width: 29px;
   height: 29px;
-  font-size: 8px;
+  font-size: 10px;
 }
 
 .message-content {
@@ -891,14 +891,14 @@ button.chat-row:hover:not(.is-active) {
 
 .message-meta strong {
   color: #d8d6ce;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 600;
 }
 
 .message-meta span,
 .message-meta time {
   color: #777870;
-  font-size: 8px;
+  font-size: 10px;
 }
 
 .message-content p {
@@ -908,7 +908,7 @@ button.chat-row:hover:not(.is-active) {
   border-radius: 2px 9px 9px;
   color: #c4c3bb;
   background: #191b19;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.6;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
@@ -935,7 +935,7 @@ button.chat-row:hover:not(.is-active) {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 8px;
+  font-size: 10px;
 }
 
 .typing-indicator span {
@@ -978,7 +978,7 @@ button.chat-row:hover:not(.is-active) {
   color: #e6e2d8;
   background: rgba(0, 0, 0, 0.18);
   font: inherit;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.5;
   resize: vertical;
 }
@@ -999,7 +999,7 @@ button.chat-row:hover:not(.is-active) {
 .message-send-error {
   margin: 0;
   padding: 8px 15px 0;
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .composer-placeholder {
@@ -1012,7 +1012,7 @@ button.chat-row:hover:not(.is-active) {
   display: flex;
   flex: 1;
   align-items: center;
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .send-button {
@@ -1022,7 +1022,7 @@ button.chat-row:hover:not(.is-active) {
   border-radius: 4px;
   color: #b9a574;
   background: rgba(211, 179, 107, 0.08);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .members-panel {
@@ -1035,6 +1035,19 @@ button.chat-row:hover:not(.is-active) {
   margin-top: 20px;
 }
 
+.members-load-error {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
+.invite-notice {
+  margin: 0 0 10px;
+  color: var(--color-gold-light);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
 .members-heading h2 {
   display: flex;
   align-items: center;
@@ -1043,14 +1056,14 @@ button.chat-row:hover:not(.is-active) {
 
 .members-heading h2 span {
   color: var(--color-gold);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 500;
 }
 
 .members-subtitle {
   margin: 7px 0 0;
   color: #85867f;
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .invite-button {
@@ -1060,12 +1073,12 @@ button.chat-row:hover:not(.is-active) {
   border-radius: 4px;
   color: #d7c38f;
   background: rgba(211, 179, 107, 0.06);
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .invite-button span {
   margin-right: 5px;
-  font-size: 13px;
+  font-size: 15px;
 }
 
 .member-list {
@@ -1083,7 +1096,7 @@ button.chat-row:hover:not(.is-active) {
 .member-row .avatar {
   width: 29px;
   height: 29px;
-  font-size: 7px;
+  font-size: 9px;
 }
 
 .member-copy {
@@ -1092,13 +1105,13 @@ button.chat-row:hover:not(.is-active) {
 
 .member-copy strong {
   color: #d7d5cd;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 600;
 }
 
 .member-copy span {
   color: #83847c;
-  font-size: 8px;
+  font-size: 10px;
 }
 
 .admin-dot {
@@ -1127,19 +1140,19 @@ button.chat-row:hover:not(.is-active) {
 
 .group-card-label {
   color: var(--color-gold);
-  font-size: 7px;
+  font-size: 9px;
 }
 
 .group-card strong {
   color: #e6e2d8;
   font-family: Georgia, 'Times New Roman', serif;
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 400;
 }
 
 .group-card > span:last-child {
   color: #8e8d85;
-  font-size: 8px;
+  font-size: 10px;
 }
 
 @media (max-width: 980px) {
@@ -1206,7 +1219,7 @@ button.chat-row:hover:not(.is-active) {
 
   .intro-copy {
     margin-top: 18px;
-    font-size: 13px;
+    font-size: 15px;
   }
 
   .edition-mark {
@@ -1232,7 +1245,7 @@ button.chat-row:hover:not(.is-active) {
   .auth-footer {
     min-height: 48px;
     padding: 0 17px;
-    font-size: 7px;
+    font-size: 9px;
   }
 
   .chat-bar {
@@ -1330,7 +1343,7 @@ button.chat-row:hover:not(.is-active) {
   display: grid;
   justify-items: start;
   gap: 9px;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.6;
 }
 
@@ -1344,7 +1357,7 @@ button.chat-row:hover:not(.is-active) {
   border: 0;
   color: var(--color-gold-light);
   background: transparent;
-  font-size: 10px;
+  font-size: 12px;
   cursor: pointer;
 }
 
@@ -1428,7 +1441,7 @@ button.chat-row:hover:not(.is-active) {
   border-radius: 3px;
   color: #999990;
   background: transparent;
-  font-size: 11px;
+  font-size: 13px;
   cursor: pointer;
 }
 
@@ -1447,7 +1460,7 @@ button.chat-row:hover:not(.is-active) {
   display: grid;
   gap: 7px;
   color: #c9c6bb;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
 }
 
@@ -1475,7 +1488,7 @@ button.chat-row:hover:not(.is-active) {
 .optional-label {
   margin-left: 5px;
   color: var(--color-gold);
-  font-size: 8px;
+  font-size: 10px;
   letter-spacing: 0.1em;
 }
 
@@ -1498,7 +1511,7 @@ button.chat-row:hover:not(.is-active) {
 .search-error {
   margin: 10px 6px;
   color: #898a82;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.5;
 }
 
@@ -1543,19 +1556,19 @@ button.chat-row:hover:not(.is-active) {
   align-items: center;
   justify-content: space-between;
   color: #85867e;
-  font-size: 9px;
+  font-size: 11px;
 }
 
 .selected-user-note {
   margin: 0;
   color: var(--color-gold-light);
-  font-size: 10px;
+  font-size: 12px;
 }
 
 .dialog-error {
   margin: -4px 0 0;
   color: #e39b91;
-  font-size: 10px;
+  font-size: 12px;
   line-height: 1.5;
 }
 
@@ -1572,7 +1585,7 @@ button.chat-row:hover:not(.is-active) {
   border-radius: 4px;
   color: #c2c0b7;
   background: transparent;
-  font-size: 10px;
+  font-size: 12px;
   cursor: pointer;
 }
 
@@ -1656,7 +1669,7 @@ button.chat-row:hover:not(.is-active) {
   }
 
   .members-heading h2 {
-    font-size: 14px;
+    font-size: 15px;
   }
 
   .members-subtitle {
