@@ -45,6 +45,28 @@ class AuthenticationFilterTest {
 	}
 
 	@Test
+	void forwardsRefreshWithoutValidatingAnAccessToken() {
+		AuthenticationFilter filter = newFilter(request -> {
+			throw new AssertionError("Refresh must not validate an access token.");
+		});
+		AtomicReference<ServerWebExchange> forwardedExchange = new AtomicReference<>();
+		MockServerWebExchange exchange = MockServerWebExchange.from(
+				MockServerHttpRequest.post("/api/auth/refresh")
+						.contentType(MediaType.APPLICATION_JSON)
+						.body("{\"refresh_token\":\"refresh-token\"}"));
+
+		filter.filter(exchange, forwarded -> {
+			forwardedExchange.set(forwarded);
+			return Mono.empty();
+		}).block();
+
+		assertThat(forwardedExchange.get()).isNotNull();
+		assertThat(forwardedExchange.get().getRequest().getHeaders().getFirst("X-Internal-Secret"))
+				.isEqualTo(INTERNAL_SECRET);
+		assertThat(forwardedExchange.get().getRequest().getHeaders().getFirst("X_USER_ID")).isNull();
+	}
+
+	@Test
 	void validatesBearerTokenAndForwardsTheUserIdAndTrustedHeaders() {
 		AuthenticationFilter filter = newFilter(request -> Mono.just(ClientResponse.create(HttpStatus.OK)
 				.header(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE)

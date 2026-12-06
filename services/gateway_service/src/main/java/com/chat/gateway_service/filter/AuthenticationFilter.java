@@ -155,7 +155,9 @@ public class AuthenticationFilter implements GlobalFilter, Ordered {
 
 	private boolean isPublicRoute(ServerHttpRequest request) {
 		String path = request.getPath().value();
-		return path.equals("/api/auth/login") || path.equals("/api/auth/signup");
+		return path.equals("/api/auth/login")
+				|| path.equals("/api/auth/signup")
+				|| path.equals("/api/auth/refresh");
 	}
 
 	private String extractToken(ServerHttpRequest request) {
