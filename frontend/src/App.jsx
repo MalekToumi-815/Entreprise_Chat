@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError, requestJson } from './api'
+import { useAuthSession } from './authSession'
 import './App.css'
 
 const chatPreviews = [
@@ -17,12 +18,150 @@ const memberPreviews = [
   { name: 'You', role: 'Member', initials: 'YO', color: 'violet' },
 ]
 
+const EMPTY_ACCOUNT_DATA = { status: 'idle', user: null, chats: [], error: '' }
+
 function App() {
   const [showPreview, setShowPreview] = useState(false)
-  const [authSession, setAuthSession] = useState(null)
+  const [accountData, setAccountData] = useState(EMPTY_ACCOUNT_DATA)
+  const accountLoadRef = useRef(null)
+  const accountLoadVersionRef = useRef(0)
+  const {
+    session: authSession,
+    isRestoring,
+    notice,
+    establishSession,
+    clearSession,
+    authenticatedRequest,
+  } = useAuthSession()
+
+  const loadAccountData = useCallback((userId) => {
+    const activeLoad = accountLoadRef.current
+    if (activeLoad?.userId === userId) {
+      return activeLoad.promise
+    }
+
+    const promise = Promise.all([
+      authenticatedRequest(`/api/users/${encodeURIComponent(userId)}`),
+      authenticatedRequest(`/api/chats/my?userId=${encodeURIComponent(userId)}`),
+    ]).then(([user, chats]) => {
+      if (
+        !user
+        || typeof user.id !== 'string'
+        || user.id !== userId
+        || typeof user.nickname !== 'string'
+        || typeof user.mail !== 'string'
+      ) {
+        throw new ApiError('The user service returned an invalid profile.')
+      }
+
+      if (
+        !Array.isArray(chats)
+        || chats.some((chat) => (
+          !chat
+          || typeof chat.id !== 'string'
+          || !['GROUP', 'PRIVATE'].includes(chat.type)
+          || typeof chat.title !== 'string'
+        ))
+      ) {
+        throw new ApiError('The chat service returned an invalid chat list.')
+      }
+
+      return { user, chats }
+    })
+
+    const load = { userId, promise }
+    accountLoadRef.current = load
+    promise.then(
+      () => {
+        if (accountLoadRef.current === load) {
+          accountLoadRef.current = null
+        }
+      },
+      () => {
+        if (accountLoadRef.current === load) {
+          accountLoadRef.current = null
+        }
+      },
+    )
+    return promise
+  }, [authenticatedRequest])
+
+  const sessionUserId = authSession?.userId
+  useEffect(() => {
+    if (!sessionUserId) {
+      return undefined
+    }
+
+    let cancelled = false
+    loadAccountData(sessionUserId).then((data) => {
+      if (!cancelled) {
+        setAccountData({ status: 'ready', userId: sessionUserId, ...data, error: '' })
+      }
+    }).catch((error) => {
+      if (!cancelled) {
+        const message = error instanceof Error ? error.message : 'Account data could not be loaded.'
+        setAccountData({ status: 'error', userId: sessionUserId, user: null, chats: [], error: message })
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [sessionUserId, loadAccountData])
+
+  function retryAccountData() {
+    if (authSession) {
+      const { userId } = authSession
+      const requestVersion = accountLoadVersionRef.current
+      setAccountData({
+        status: 'loading',
+        userId,
+        user: null,
+        chats: [],
+        error: '',
+      })
+      loadAccountData(userId).then((data) => {
+        if (accountLoadVersionRef.current === requestVersion) {
+          setAccountData({ status: 'ready', userId, ...data, error: '' })
+        }
+      }).catch((error) => {
+        if (accountLoadVersionRef.current === requestVersion) {
+          const message = error instanceof Error ? error.message : 'Account data could not be loaded.'
+          setAccountData({ status: 'error', userId, user: null, chats: [], error: message })
+        }
+      })
+    }
+  }
+
+  function handleAuthenticated(response) {
+    accountLoadVersionRef.current += 1
+    setAccountData(EMPTY_ACCOUNT_DATA)
+    establishSession(response)
+  }
+
+  function handleSignOut() {
+    accountLoadVersionRef.current += 1
+    clearSession()
+  }
+
+  const workspaceAccountData = authSession
+    ? accountData.userId === authSession.userId
+      ? accountData
+      : { status: 'loading', user: null, chats: [], error: '' }
+    : EMPTY_ACCOUNT_DATA
+
+  if (isRestoring) {
+    return <SessionRestoring />
+  }
 
   if (authSession) {
-    return <ChatPreview session={authSession} onBack={() => setAuthSession(null)} />
+    return (
+      <ChatPreview
+        session={authSession}
+        accountData={workspaceAccountData}
+        onRetry={retryAccountData}
+        onBack={handleSignOut}
+      />
+    )
   }
 
   if (showPreview) {
@@ -32,8 +171,20 @@ function App() {
   return (
     <AuthPreview
       onPreview={() => setShowPreview(true)}
-      onAuthenticated={setAuthSession}
+      initialNotice={notice}
+      onAuthenticated={handleAuthenticated}
     />
+  )
+}
+
+function SessionRestoring() {
+  return (
+    <div className="screen auth-screen">
+      <header className="app-bar auth-bar"><Brand /></header>
+      <main className="session-loading" role="status" aria-live="polite">
+        Restoring your session...
+      </main>
+    </div>
   )
 }
 
@@ -46,20 +197,11 @@ function Brand() {
   )
 }
 
-function isLoginResponse(value) {
-  return value !== null
-    && typeof value === 'object'
-    && typeof value.access_token === 'string'
-    && typeof value.refresh_token === 'string'
-    && typeof value.token_type === 'string'
-    && Number.isFinite(value.access_token_expires_in)
-    && Number.isFinite(value.refresh_token_expires_in)
-    && typeof value.user_id === 'string'
-}
-
-function AuthPreview({ onPreview, onAuthenticated }) {
+function AuthPreview({ onPreview, onAuthenticated, initialNotice }) {
   const [activeForm, setActiveForm] = useState('login')
-  const [feedback, setFeedback] = useState(null)
+  const [feedback, setFeedback] = useState(() => (
+    initialNotice ? { kind: 'error', message: initialNotice } : null
+  ))
   const isPending = feedback?.kind === 'pending'
   const loginEmailRef = useRef(null)
   const signupNicknameRef = useRef(null)
@@ -126,10 +268,6 @@ function AuthPreview({ onPreview, onAuthenticated }) {
         method: 'POST',
         body: { email, password },
       })
-
-      if (!isLoginResponse(session)) {
-        throw new ApiError('The login response was missing required session details.')
-      }
 
       onAuthenticated(session)
     } catch (error) {
@@ -332,18 +470,47 @@ function AuthPreview({ onPreview, onAuthenticated }) {
   )
 }
 
-function ChatPreview({ onBack, session = null }) {
+function ChatPreview({
+  onBack,
+  session = null,
+  accountData = EMPTY_ACCOUNT_DATA,
+  onRetry,
+}) {
+  const accountStatus = !session
+    ? 'STATIC WORKSPACE PREVIEW'
+    : accountData.status === 'ready'
+      ? `SIGNED IN · ${accountData.user.nickname} · ${accountData.chats.length} ${accountData.chats.length === 1 ? 'CHAT' : 'CHATS'}`
+      : accountData.status === 'error'
+        ? 'ACCOUNT DATA UNAVAILABLE'
+        : 'LOADING PROFILE AND CHATS'
+
   return (
     <div className="screen chat-screen">
       <header className="app-bar chat-bar">
         <Brand />
-        <div className="preview-status">
-          <span /> {session ? 'SIGNED IN · CHAT DATA NOT LOADED' : 'STATIC WORKSPACE PREVIEW'}
-        </div>
+        <div className="preview-status"><span /> {accountStatus}</div>
         <button className="text-button" type="button" onClick={onBack}>
           {session ? 'Sign out' : 'Back to sign-in'}
         </button>
       </header>
+
+      {session && accountData.status === 'loading' && (
+        <div className="account-data-banner" role="status">
+          Loading your profile and conversations...
+        </div>
+      )}
+      {session && accountData.status === 'ready' && (
+        <div className="account-data-banner" role="status">
+          Welcome, {accountData.user.nickname}. Loaded {accountData.chats.length} chats.
+          The workspace below is still sample content.
+        </div>
+      )}
+      {session && accountData.status === 'error' && (
+        <div className="account-data-banner account-data-banner--error" role="alert">
+          <span>Could not load your account data: {accountData.error}</span>
+          <button className="retry-data-button" type="button" onClick={onRetry}>Retry</button>
+        </div>
+      )}
 
       <main className="workspace">
         <aside className="panel chat-sidebar" aria-label="Chats preview">

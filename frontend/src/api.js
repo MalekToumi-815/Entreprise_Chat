@@ -22,7 +22,7 @@ function getErrorMessage(payload) {
   return null
 }
 
-export async function requestJson(path, { method = 'GET', body } = {}) {
+export async function requestJson(path, { method = 'GET', body, headers = {} } = {}) {
   let response
 
   try {
@@ -31,6 +31,7 @@ export async function requestJson(path, { method = 'GET', body } = {}) {
       headers: {
         Accept: 'application/json',
         ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
+        ...headers,
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     })

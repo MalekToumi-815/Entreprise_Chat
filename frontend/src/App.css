@@ -408,6 +408,49 @@
   flex-direction: column;
 }
 
+.session-loading {
+  flex: 1;
+  color: var(--color-gold-light);
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+}
+
+.account-data-banner {
+  min-height: 42px;
+  padding: 9px clamp(1rem, 3vw, 2rem);
+  border-bottom: 1px solid var(--color-line);
+  color: #c9c4b5;
+  background: rgba(211, 179, 107, 0.045);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  font-size: 10px;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.account-data-banner--error {
+  color: #f0a8a0;
+  background: rgba(240, 168, 160, 0.06);
+}
+
+.retry-data-button {
+  flex: 0 0 auto;
+  padding: 5px 10px;
+  border: 1px solid rgba(240, 168, 160, 0.35);
+  border-radius: 4px;
+  color: #f0c2bc;
+  background: rgba(240, 168, 160, 0.07);
+  cursor: pointer;
+  font-size: 9px;
+}
+
+.retry-data-button:hover {
+  background: rgba(240, 168, 160, 0.14);
+}
+
 .chat-bar {
   grid-template-columns: 1fr auto 1fr;
   min-height: 74px;
@@ -1048,6 +1091,11 @@
 
   .preview-status {
     display: none;
+  }
+
+  .account-data-banner {
+    padding: 9px 13px;
+    flex-wrap: wrap;
   }
 
   .text-button {
