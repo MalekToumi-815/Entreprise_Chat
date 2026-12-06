@@ -166,7 +166,7 @@ Update this table after every implementation prompt. Keep completed phases marke
 | --- | --- | --- |
 | 0 — Backend readiness and product naming | Done | Gateway refresh exemption is implemented. Current API supports invite-only groups, not public rooms. |
 | 1 — React/Vite foundation | Done | Vite/React scaffold created; root `.env` `SERVICES_HOST` drives `/api` and `/ws` proxies. `npm run lint` and `npm run build` pass; dev page returned 200 and `/api` proxy routed a refresh request to the gateway. Frontend remains outside Docker. |
-| 2 — Theme and static app shell | Not started | |
+| 2 — Theme and static app shell | Done | Added static auth and chat previews with responsive black-and-gold styling. Verified three-column layout at desktop width, stacked panels without horizontal overflow on mobile, and auth shell fits a 1400×900 viewport. `npm run lint` and `npm run build` pass. |
 | 3 — Flip-card authentication UI | Not started | |
 | 4 — Signup and login API | Not started | |
 | 5 — Session restore, refresh, and automatic user loading | Not started | |
