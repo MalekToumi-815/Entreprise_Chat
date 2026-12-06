@@ -64,8 +64,13 @@ public class ChatService {
 	}
 
 	public ChatResponse createGroup(UUID creatorId) {
+		return createGroup(creatorId, null);
+	}
+
+	public ChatResponse createGroup(UUID creatorId, String title) {
 		UserChat creator = findUser(creatorId);
-		Chat chat = new Chat(Chat.Type.GROUP, creatorId);
+		Chat chat = new Chat(Chat.Type.GROUP, creatorId,
+				title == null || title.isBlank() ? "Group chat" : title);
 		chat.addUser(new ChatUser(creator.getId(), creator.getNickname()));
 		Chat savedChat = chatRepository.save(chat);
 		log.info("Group chat created chatId={} creatorId={}", savedChat.getId(), creatorId);
@@ -73,13 +78,18 @@ public class ChatService {
 	}
 
 	public ChatResponse createPrivate(UUID creatorId, UUID targetUserId) {
+		return createPrivate(creatorId, targetUserId, null);
+	}
+
+	public ChatResponse createPrivate(UUID creatorId, UUID targetUserId, String title) {
 		if (creatorId != null && creatorId.equals(targetUserId)) {
 			throw new InvalidChatRequestException("You cannot create a private chat with yourself.");
 		}
 
 		UserChat creator = findUser(creatorId);
 		UserChat target = findUser(targetUserId);
-		Chat chat = new Chat(Chat.Type.PRIVATE, creatorId);
+		Chat chat = new Chat(Chat.Type.PRIVATE, creatorId,
+				title == null || title.isBlank() ? target.getNickname() : title);
 		chat.addUser(new ChatUser(creator.getId(), creator.getNickname()));
 		chat.addUser(new ChatUser(target.getId(), target.getNickname()));
 		Chat savedChat = chatRepository.save(chat);

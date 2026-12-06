@@ -43,6 +43,9 @@ public class Chat {
 	@Column(name = "admin_id", nullable = false)
 	private UUID adminId;
 
+	@Column(nullable = false, length = 100)
+	private String title;
+
 	@ElementCollection
 	@CollectionTable(name = "chat_users", joinColumns = @JoinColumn(name = "chat_id"),
 			indexes = @Index(name = "idx_chat_users_user_id_chat_id", columnList = "user_id, chat_id"),
@@ -60,6 +63,13 @@ public class Chat {
 	public Chat(Type type, UUID adminId) {
 		this.type = type;
 		this.adminId = Objects.requireNonNull(adminId, "Admin id is required.");
+		setTitle(type == Type.GROUP ? "Group chat" : "Private chat");
+	}
+
+	public Chat(Type type, UUID adminId, String title) {
+		this.type = type;
+		this.adminId = Objects.requireNonNull(adminId, "Admin id is required.");
+		setTitle(title);
 	}
 
 	public UUID getId() {
@@ -72,6 +82,10 @@ public class Chat {
 
 	public UUID getAdminId() {
 		return adminId;
+	}
+
+	public String getTitle() {
+		return title;
 	}
 
 	public Set<ChatUser> getUsers() {
@@ -101,5 +115,12 @@ public class Chat {
 			throw new IllegalArgumentException("The chat admin must be a member.");
 		}
 		this.adminId = adminId;
+	}
+
+	public void setTitle(String title) {
+		if (title == null || title.isBlank()) {
+			throw new IllegalArgumentException("Chat title is required.");
+		}
+		this.title = title.trim();
 	}
 }

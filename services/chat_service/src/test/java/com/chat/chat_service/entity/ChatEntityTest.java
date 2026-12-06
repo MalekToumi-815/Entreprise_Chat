@@ -9,6 +9,13 @@ import org.junit.jupiter.api.Test;
 class ChatEntityTest {
 
 	@Test
+	void storesAndTrimsChatTitle() {
+		Chat chat = new Chat(Chat.Type.GROUP, UUID.randomUUID(), "  Engineering  ");
+
+		assertThat(chat.getTitle()).isEqualTo("Engineering");
+	}
+
+	@Test
 	void keepsOnlyOneUserEntryForEachUserId() {
 		Chat chat = new Chat(Chat.Type.PRIVATE, UUID.randomUUID());
 		UUID userId = UUID.randomUUID();

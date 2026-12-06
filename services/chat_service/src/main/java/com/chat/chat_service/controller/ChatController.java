@@ -41,13 +41,17 @@ public class ChatController {
 	@PostMapping("/groups")
 	@ResponseStatus(HttpStatus.CREATED)
 	public ChatResponse createGroup(@Valid @RequestBody CreateGroupChatRequest request) {
-		return chatService.createGroup(request.creatorId());
+		return request.title() == null
+				? chatService.createGroup(request.creatorId())
+				: chatService.createGroup(request.creatorId(), request.title());
 	}
 
 	@PostMapping("/private")
 	@ResponseStatus(HttpStatus.CREATED)
 	public ChatResponse createPrivate(@Valid @RequestBody CreatePrivateChatRequest request) {
-		return chatService.createPrivate(request.creatorId(), request.targetUserId());
+		return request.title() == null
+				? chatService.createPrivate(request.creatorId(), request.targetUserId())
+				: chatService.createPrivate(request.creatorId(), request.targetUserId(), request.title());
 	}
 
 	@GetMapping("/my")
