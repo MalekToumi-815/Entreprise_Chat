@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import './App.css'
 
 const chatPreviews = [
@@ -36,6 +36,50 @@ function Brand() {
 }
 
 function AuthPreview({ onPreview }) {
+  const [activeForm, setActiveForm] = useState('login')
+  const [feedback, setFeedback] = useState(null)
+  const isPending = feedback?.kind === 'pending'
+  const loginEmailRef = useRef(null)
+  const signupNicknameRef = useRef(null)
+  const hasMountedRef = useRef(false)
+
+  useEffect(() => {
+    if (hasMountedRef.current) {
+      const input = activeForm === 'login' ? loginEmailRef.current : signupNicknameRef.current
+      input?.focus({ preventScroll: true })
+    }
+
+    hasMountedRef.current = true
+  }, [activeForm])
+
+  function switchForm(form) {
+    setFeedback(null)
+    setActiveForm(form)
+  }
+
+  function handleSubmit(event) {
+    event.preventDefault()
+
+    const form = event.currentTarget
+    const nickname = form.elements.namedItem('nickname')
+    if (nickname) {
+      nickname.setCustomValidity(nickname.value.trim() ? '' : 'Enter a nickname.')
+    }
+
+    if (!form.reportValidity()) {
+      setFeedback({
+        kind: 'error',
+        message: 'Please check the highlighted fields.',
+      })
+      return
+    }
+
+    setFeedback({
+      kind: 'status',
+      message: 'Authentication is not connected yet. No information was submitted.',
+    })
+  }
+
   return (
     <div className="screen auth-screen">
       <header className="app-bar auth-bar">
@@ -57,26 +101,156 @@ function AuthPreview({ onPreview }) {
           </div>
         </section>
 
-        <section className="access-card" aria-labelledby="access-title">
-          <div className="card-topline">
-            <span>MEMBER ACCESS</span>
-            <span>EC / 001</span>
-          </div>
-          <div className="card-emblem" aria-hidden="true">
-            <span>EC</span>
-          </div>
-          <p className="eyebrow card-eyebrow">THE CONVERSATION STARTS HERE</p>
-          <h2 id="access-title">Welcome to<br />your circle.</h2>
-          <p className="card-copy">
-            Sign in or create an account to find your people.
-          </p>
-          <button className="button-gold" type="button" onClick={onPreview}>
-            Preview the chat space
-            <span aria-hidden="true">-&gt;</span>
-          </button>
-          <div className="card-footer">
-            <span>LOGIN + SIGN UP</span>
-            <span>COMING NEXT</span>
+        <section className="auth-card-scene" aria-label="Account access">
+          <div className={`auth-card-flipper${activeForm === 'signup' ? ' is-signup' : ''}`}>
+            <div
+              className="auth-card-face access-card"
+              id="login-face"
+              aria-hidden={activeForm !== 'login'}
+              inert={activeForm !== 'login'}
+            >
+              <div className="card-topline">
+                <span>MEMBER ACCESS</span>
+                <span>EC / 001</span>
+              </div>
+              <p className="eyebrow card-eyebrow">THE CONVERSATION STARTS HERE</p>
+              <h2 id="login-card-title">Welcome back.</h2>
+              <p className="card-copy">Sign in to find your people.</p>
+
+              <form className="auth-form" aria-labelledby="login-card-title" noValidate onSubmit={handleSubmit}>
+                <div className="auth-fields">
+                  <label className="auth-field" htmlFor="login-email">
+                    Email
+                    <input
+                      ref={loginEmailRef}
+                      id="login-email"
+                      name="email"
+                      type="email"
+                      autoComplete="email"
+                      placeholder="you@example.com"
+                      required
+                      onInput={() => setFeedback(null)}
+                    />
+                  </label>
+                  <label className="auth-field" htmlFor="login-password">
+                    Password
+                    <input
+                      id="login-password"
+                      name="password"
+                      type="password"
+                      autoComplete="current-password"
+                      placeholder="Your password"
+                      required
+                      onInput={() => setFeedback(null)}
+                    />
+                  </label>
+                </div>
+                <div className="auth-feedback-slot" aria-live="polite" aria-atomic="true">
+                  {activeForm === 'login' && feedback && (
+                    <p className={`auth-feedback auth-feedback--${feedback.kind}`}
+                      role={feedback.kind === 'error' ? 'alert' : 'status'}>
+                      {feedback.message}
+                    </p>
+                  )}
+                </div>
+                <button className="button-gold auth-submit" type="submit" disabled={isPending} aria-busy={isPending}>
+                  {isPending ? 'Signing in...' : 'Sign in'}
+                  <span aria-hidden="true">-&gt;</span>
+                </button>
+              </form>
+
+              <p className="auth-switch">
+                New to the circle?{' '}
+                <button type="button" onClick={() => switchForm('signup')} aria-controls="signup-face">
+                  Create an account
+                </button>
+              </p>
+              <button className="preview-link" type="button" onClick={onPreview}>
+                Preview the chat space
+              </button>
+            </div>
+
+            <div
+              className="auth-card-face auth-card-face--signup access-card"
+              id="signup-face"
+              aria-hidden={activeForm !== 'signup'}
+              inert={activeForm !== 'signup'}
+            >
+              <div className="card-topline">
+                <span>NEW MEMBER</span>
+                <span>EC / 002</span>
+              </div>
+              <p className="eyebrow card-eyebrow">YOUR CIRCLE STARTS HERE</p>
+              <h2 id="signup-card-title">Join your circle.</h2>
+              <p className="card-copy">Create an account to find your people.</p>
+
+              <form className="auth-form" aria-labelledby="signup-card-title" noValidate onSubmit={handleSubmit}>
+                <div className="auth-fields">
+                  <label className="auth-field" htmlFor="signup-nickname">
+                    Nickname
+                    <input
+                      ref={signupNicknameRef}
+                      id="signup-nickname"
+                      name="nickname"
+                      type="text"
+                      autoComplete="nickname"
+                      placeholder="How should we call you?"
+                      required
+                      onInput={(event) => {
+                        event.currentTarget.setCustomValidity('')
+                        setFeedback(null)
+                      }}
+                    />
+                  </label>
+                  <label className="auth-field" htmlFor="signup-email">
+                    Email
+                    <input
+                      id="signup-email"
+                      name="email"
+                      type="email"
+                      autoComplete="email"
+                      placeholder="you@example.com"
+                      required
+                      onInput={() => setFeedback(null)}
+                    />
+                  </label>
+                  <label className="auth-field" htmlFor="signup-password">
+                    Password
+                    <input
+                      id="signup-password"
+                      name="password"
+                      type="password"
+                      autoComplete="new-password"
+                      placeholder="Create a password"
+                      required
+                      onInput={() => setFeedback(null)}
+                    />
+                  </label>
+                </div>
+                <div className="auth-feedback-slot" aria-live="polite" aria-atomic="true">
+                  {activeForm === 'signup' && feedback && (
+                    <p className={`auth-feedback auth-feedback--${feedback.kind}`}
+                      role={feedback.kind === 'error' ? 'alert' : 'status'}>
+                      {feedback.message}
+                    </p>
+                  )}
+                </div>
+                <button className="button-gold auth-submit" type="submit" disabled={isPending} aria-busy={isPending}>
+                  {isPending ? 'Creating account...' : 'Create account'}
+                  <span aria-hidden="true">-&gt;</span>
+                </button>
+              </form>
+
+              <p className="auth-switch">
+                Already a member?{' '}
+                <button type="button" onClick={() => switchForm('login')} aria-controls="login-face">
+                  Sign in
+                </button>
+              </p>
+              <button className="preview-link" type="button" onClick={onPreview}>
+                Preview the chat space
+              </button>
+            </div>
           </div>
         </section>
       </main>
