@@ -10,7 +10,9 @@ import org.testcontainers.rabbitmq.RabbitMQContainer;
 		"spring.rabbitmq.host=localhost",
 		"spring.rabbitmq.port=5672",
 		"spring.rabbitmq.username=guest",
-		"spring.rabbitmq.password=guest"
+		"spring.rabbitmq.password=guest",
+		"user-service.base-url=http://localhost:8082",
+		"internal.shared-secret=test-internal-shared-secret"
 })
 class NotificationServiceApplicationTests {
 	
