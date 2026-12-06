@@ -168,7 +168,7 @@ Update this table after every implementation prompt. Keep completed phases marke
 | 1 — React/Vite foundation | Done | Vite/React scaffold created; root `.env` `SERVICES_HOST` drives `/api` and `/ws` proxies. `npm run lint` and `npm run build` pass; dev page returned 200 and `/api` proxy routed a refresh request to the gateway. Frontend remains outside Docker. |
 | 2 — Theme and static app shell | Done | Added static auth and chat previews with responsive black-and-gold styling. Verified three-column layout at desktop width, stacked panels without horizontal overflow on mobile, and auth shell fits a 1400×900 viewport. `npm run lint` and `npm run build` pass. |
 | 3 — Flip-card authentication UI | Done | Added accessible animated login/signup forms with required/email/nickname validation, focus transfer on flip, and disconnected/pending feedback UI. Verified both faces, validation feedback, reduced-motion behavior, and mobile layout without horizontal overflow. `npm run lint` and `npm run build` pass; no API calls added. |
-| 4 — Signup and login API | Not started | |
+| 4 — Signup and login API | Done | Added JSON API helper with clear HTTP/network errors. Signup sends `{ nickname, mail, password }`, then logs in with `{ email, password }`; validated snake_case token response is held in memory only. Mocked 201→login success and 401 error flows; `npm run lint` and `npm run build` pass. No refresh or user loading added. |
 | 5 — Session restore, refresh, and automatic user loading | Not started | |
 | 6 — Chat list and selection | Not started | |
 | 7 — New-chat dialog | Not started | |

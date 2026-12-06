@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { ApiError, requestJson } from './api'
 import './App.css'
 
 const chatPreviews = [
@@ -17,13 +18,23 @@ const memberPreviews = [
 ]
 
 function App() {
-  const [showWorkspace, setShowWorkspace] = useState(false)
+  const [showPreview, setShowPreview] = useState(false)
+  const [authSession, setAuthSession] = useState(null)
 
-  if (showWorkspace) {
-    return <ChatPreview onBack={() => setShowWorkspace(false)} />
+  if (authSession) {
+    return <ChatPreview session={authSession} onBack={() => setAuthSession(null)} />
   }
 
-  return <AuthPreview onPreview={() => setShowWorkspace(true)} />
+  if (showPreview) {
+    return <ChatPreview onBack={() => setShowPreview(false)} />
+  }
+
+  return (
+    <AuthPreview
+      onPreview={() => setShowPreview(true)}
+      onAuthenticated={setAuthSession}
+    />
+  )
 }
 
 function Brand() {
@@ -35,7 +46,18 @@ function Brand() {
   )
 }
 
-function AuthPreview({ onPreview }) {
+function isLoginResponse(value) {
+  return value !== null
+    && typeof value === 'object'
+    && typeof value.access_token === 'string'
+    && typeof value.refresh_token === 'string'
+    && typeof value.token_type === 'string'
+    && Number.isFinite(value.access_token_expires_in)
+    && Number.isFinite(value.refresh_token_expires_in)
+    && typeof value.user_id === 'string'
+}
+
+function AuthPreview({ onPreview, onAuthenticated }) {
   const [activeForm, setActiveForm] = useState('login')
   const [feedback, setFeedback] = useState(null)
   const isPending = feedback?.kind === 'pending'
@@ -57,13 +79,16 @@ function AuthPreview({ onPreview }) {
     setActiveForm(form)
   }
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
 
     const form = event.currentTarget
     const nickname = form.elements.namedItem('nickname')
     if (nickname) {
-      nickname.setCustomValidity(nickname.value.trim() ? '' : 'Enter a nickname.')
+      const trimmedNickname = nickname.value.trim()
+      nickname.setCustomValidity(
+        trimmedNickname.length >= 3 ? '' : 'Nickname must contain at least 3 characters.',
+      )
     }
 
     if (!form.reportValidity()) {
@@ -74,10 +99,46 @@ function AuthPreview({ onPreview }) {
       return
     }
 
+    const formData = new FormData(form)
+    const email = String(formData.get('email') ?? '').trim()
+    const password = String(formData.get('password') ?? '')
+    let accountCreated = false
+
     setFeedback({
-      kind: 'status',
-      message: 'Authentication is not connected yet. No information was submitted.',
+      kind: 'pending',
+      message: activeForm === 'signup' ? 'Creating your account...' : 'Signing you in...',
     })
+
+    try {
+      if (activeForm === 'signup') {
+        await requestJson('/api/auth/signup', {
+          method: 'POST',
+          body: {
+            nickname: String(formData.get('nickname') ?? '').trim(),
+            mail: email,
+            password,
+          },
+        })
+        accountCreated = true
+      }
+
+      const session = await requestJson('/api/auth/login', {
+        method: 'POST',
+        body: { email, password },
+      })
+
+      if (!isLoginResponse(session)) {
+        throw new ApiError('The login response was missing required session details.')
+      }
+
+      onAuthenticated(session)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'An unexpected error occurred.'
+      const signupNote = accountCreated
+        ? 'Account created, but automatic sign-in failed. Switch to sign in and try again. '
+        : ''
+      setFeedback({ kind: 'error', message: `${signupNote}${message}` })
+    }
   }
 
   return (
@@ -118,7 +179,7 @@ function AuthPreview({ onPreview }) {
               <p className="card-copy">Sign in to find your people.</p>
 
               <form className="auth-form" aria-labelledby="login-card-title" noValidate onSubmit={handleSubmit}>
-                <div className="auth-fields">
+                <fieldset className="auth-fields" disabled={isPending}>
                   <label className="auth-field" htmlFor="login-email">
                     Email
                     <input
@@ -129,6 +190,7 @@ function AuthPreview({ onPreview }) {
                       autoComplete="email"
                       placeholder="you@example.com"
                       required
+                      maxLength={254}
                       onInput={() => setFeedback(null)}
                     />
                   </label>
@@ -141,10 +203,12 @@ function AuthPreview({ onPreview }) {
                       autoComplete="current-password"
                       placeholder="Your password"
                       required
+                      minLength={8}
+                      maxLength={100}
                       onInput={() => setFeedback(null)}
                     />
                   </label>
-                </div>
+                </fieldset>
                 <div className="auth-feedback-slot" aria-live="polite" aria-atomic="true">
                   {activeForm === 'login' && feedback && (
                     <p className={`auth-feedback auth-feedback--${feedback.kind}`}
@@ -161,11 +225,11 @@ function AuthPreview({ onPreview }) {
 
               <p className="auth-switch">
                 New to the circle?{' '}
-                <button type="button" onClick={() => switchForm('signup')} aria-controls="signup-face">
+                <button type="button" disabled={isPending} onClick={() => switchForm('signup')} aria-controls="signup-face">
                   Create an account
                 </button>
               </p>
-              <button className="preview-link" type="button" onClick={onPreview}>
+              <button className="preview-link" type="button" disabled={isPending} onClick={onPreview}>
                 Preview the chat space
               </button>
             </div>
@@ -185,7 +249,7 @@ function AuthPreview({ onPreview }) {
               <p className="card-copy">Create an account to find your people.</p>
 
               <form className="auth-form" aria-labelledby="signup-card-title" noValidate onSubmit={handleSubmit}>
-                <div className="auth-fields">
+                <fieldset className="auth-fields" disabled={isPending}>
                   <label className="auth-field" htmlFor="signup-nickname">
                     Nickname
                     <input
@@ -196,6 +260,8 @@ function AuthPreview({ onPreview }) {
                       autoComplete="nickname"
                       placeholder="How should we call you?"
                       required
+                      minLength={3}
+                      maxLength={50}
                       onInput={(event) => {
                         event.currentTarget.setCustomValidity('')
                         setFeedback(null)
@@ -211,6 +277,7 @@ function AuthPreview({ onPreview }) {
                       autoComplete="email"
                       placeholder="you@example.com"
                       required
+                      maxLength={254}
                       onInput={() => setFeedback(null)}
                     />
                   </label>
@@ -223,10 +290,12 @@ function AuthPreview({ onPreview }) {
                       autoComplete="new-password"
                       placeholder="Create a password"
                       required
+                      minLength={8}
+                      maxLength={100}
                       onInput={() => setFeedback(null)}
                     />
                   </label>
-                </div>
+                </fieldset>
                 <div className="auth-feedback-slot" aria-live="polite" aria-atomic="true">
                   {activeForm === 'signup' && feedback && (
                     <p className={`auth-feedback auth-feedback--${feedback.kind}`}
@@ -243,11 +312,11 @@ function AuthPreview({ onPreview }) {
 
               <p className="auth-switch">
                 Already a member?{' '}
-                <button type="button" onClick={() => switchForm('login')} aria-controls="login-face">
+                <button type="button" disabled={isPending} onClick={() => switchForm('login')} aria-controls="login-face">
                   Sign in
                 </button>
               </p>
-              <button className="preview-link" type="button" onClick={onPreview}>
+              <button className="preview-link" type="button" disabled={isPending} onClick={onPreview}>
                 Preview the chat space
               </button>
             </div>
@@ -263,14 +332,16 @@ function AuthPreview({ onPreview }) {
   )
 }
 
-function ChatPreview({ onBack }) {
+function ChatPreview({ onBack, session = null }) {
   return (
     <div className="screen chat-screen">
       <header className="app-bar chat-bar">
         <Brand />
-        <div className="preview-status"><span /> STATIC WORKSPACE PREVIEW</div>
+        <div className="preview-status">
+          <span /> {session ? 'SIGNED IN · CHAT DATA NOT LOADED' : 'STATIC WORKSPACE PREVIEW'}
+        </div>
         <button className="text-button" type="button" onClick={onBack}>
-          Back to sign-in
+          {session ? 'Sign out' : 'Back to sign-in'}
         </button>
       </header>
 
