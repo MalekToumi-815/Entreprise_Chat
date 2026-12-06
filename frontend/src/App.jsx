@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ApiError, requestJson } from './api'
 import { useAuthSession } from './authSession'
 import './App.css'
@@ -656,11 +656,187 @@ function AuthenticatedWorkspace({
 }) {
   const [selectedChatId, setSelectedChatId] = useState('')
   const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const [messageHistoryByChat, setMessageHistoryByChat] = useState({})
+  const [draftsByChat, setDraftsByChat] = useState({})
   const chats = accountData.chats
+  const messageStreamRef = useRef(null)
+  const olderScrollPositionRef = useRef(null)
+  const messageLoadsRef = useRef(new Map())
   const activeChatId = chats.some((chat) => chat.id === selectedChatId)
     ? selectedChatId
     : (chats[0]?.id ?? '')
   const selectedChat = chats.find((chat) => chat.id === activeChatId) ?? null
+  const selectedHistory = activeChatId
+    ? messageHistoryByChat[activeChatId] ?? emptyMessageHistory()
+    : null
+  const selectedMessages = selectedHistory?.messages ?? []
+  const selectedDraft = activeChatId ? draftsByChat[activeChatId] ?? '' : ''
+
+  const updateMessageHistory = useCallback((chatId, update) => {
+    setMessageHistoryByChat((current) => {
+      const currentHistory = current[chatId] ?? emptyMessageHistory()
+      return { ...current, [chatId]: update(currentHistory) }
+    })
+  }, [])
+
+  const loadMessages = useCallback((chatId, pageNumber = 0, older = false) => {
+    const requestKey = `${chatId}:${pageNumber}`
+    const pendingRequest = messageLoadsRef.current.get(requestKey)
+    if (pendingRequest) {
+      return pendingRequest
+    }
+
+    const request = Promise.resolve().then(async () => {
+      updateMessageHistory(chatId, (current) => ({
+        ...current,
+        status: older ? current.status : 'loading',
+        error: '',
+        olderLoading: older,
+        olderError: '',
+      }))
+
+      try {
+        const page = await authenticatedRequest(
+          `/api/chats/${encodeURIComponent(chatId)}/messages?requesterId=${encodeURIComponent(session.userId)}&page=${pageNumber}&size=20`,
+        )
+        const messages = validateMessagePage(page, chatId, pageNumber)
+        updateMessageHistory(chatId, (current) => ({
+          ...current,
+          status: 'ready',
+          messages: older
+            ? [
+              ...messages.filter((message) => !current.messages.some(
+                (existingMessage) => existingMessage.id === message.id,
+              )),
+              ...current.messages,
+            ]
+            : messages,
+          page: pageNumber,
+          totalPages: page.totalPages,
+          error: '',
+          olderLoading: false,
+          olderError: '',
+        }))
+        return true
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Message history could not be loaded.'
+        updateMessageHistory(chatId, (current) => ({
+          ...current,
+          status: older && current.messages.length ? 'ready' : 'error',
+          error: older ? current.error : message,
+          olderLoading: false,
+          olderError: older ? message : '',
+        }))
+        return false
+      }
+    }).finally(() => {
+      if (messageLoadsRef.current.get(requestKey) === request) {
+        messageLoadsRef.current.delete(requestKey)
+      }
+    })
+
+    messageLoadsRef.current.set(requestKey, request)
+    return request
+  }, [authenticatedRequest, session.userId, updateMessageHistory])
+
+  useEffect(() => {
+    if (activeChatId) {
+      loadMessages(activeChatId)
+    }
+  }, [activeChatId, loadMessages])
+
+  useLayoutEffect(() => {
+    const stream = messageStreamRef.current
+    if (!stream) {
+      return
+    }
+
+    const previousPosition = olderScrollPositionRef.current
+    if (previousPosition?.chatId === activeChatId) {
+      stream.scrollTop = previousPosition.scrollTop + stream.scrollHeight - previousPosition.scrollHeight
+      olderScrollPositionRef.current = null
+      return
+    }
+
+    olderScrollPositionRef.current = null
+    stream.scrollTop = stream.scrollHeight
+  }, [activeChatId, selectedMessages.length])
+
+  function updateDraft(value) {
+    if (activeChatId) {
+      setDraftsByChat((current) => ({ ...current, [activeChatId]: value }))
+    }
+  }
+
+  async function loadOlderMessages() {
+    if (!selectedChat || !selectedHistory || selectedHistory.olderLoading) {
+      return
+    }
+
+    const stream = messageStreamRef.current
+    if (stream) {
+      olderScrollPositionRef.current = {
+        chatId: selectedChat.id,
+        scrollHeight: stream.scrollHeight,
+        scrollTop: stream.scrollTop,
+      }
+    }
+
+    const loaded = await loadMessages(selectedChat.id, selectedHistory.page + 1, true)
+    if (!loaded) {
+      olderScrollPositionRef.current = null
+    }
+  }
+
+  async function handleSendMessage(event) {
+    event.preventDefault()
+    const content = selectedDraft.trim()
+    if (!selectedChat || !content || selectedHistory?.sending) {
+      return
+    }
+
+    const chatId = selectedChat.id
+    updateMessageHistory(chatId, (current) => ({ ...current, sending: true, sendError: '' }))
+    try {
+      const message = await authenticatedRequest(
+        `/api/chats/${encodeURIComponent(chatId)}/messages`,
+        {
+          method: 'POST',
+          body: { authorId: session.userId, content },
+        },
+      )
+      if (
+        !message
+        || typeof message.id !== 'string'
+        || message.authorId !== session.userId
+        || message.chatId !== chatId
+        || message.content !== content
+        || typeof message.authorNickname !== 'string'
+        || typeof message.date !== 'string'
+        || Number.isNaN(parseMessageDate(message.date).getTime())
+      ) {
+        throw new ApiError('The chat service returned an invalid message.')
+      }
+
+      updateMessageHistory(chatId, (current) => ({
+        ...current,
+        messages: sortMessagesChronologically([
+          ...current.messages.filter((existingMessage) => existingMessage.id !== message.id),
+          message,
+        ]),
+        sending: false,
+        sendError: '',
+      }))
+      setDraftsByChat((current) => ({ ...current, [chatId]: '' }))
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Message could not be sent.'
+      updateMessageHistory(chatId, (current) => ({
+        ...current,
+        sending: false,
+        sendError: message,
+      }))
+    }
+  }
 
   return (
     <>
@@ -767,14 +943,119 @@ function AuthenticatedWorkspace({
           )}
           <span className="secure-label"><span /> {selectedChat?.type ?? 'YOUR SPACE'}</span>
         </div>
-        <div className="conversation-empty">
-          <span className="empty-emblem" aria-hidden="true">EC</span>
-          <strong>{selectedChat ? 'Your conversation is ready.' : 'Your next conversation starts here.'}</strong>
-          <p>Message history and sending are coming in the next phase.</p>
+        <div className="message-stream" ref={messageStreamRef} aria-live="polite">
+          {!selectedChat && (
+            <p className="message-state">Create a chat or select one to see its messages.</p>
+          )}
+          {selectedChat && selectedHistory.status === 'loading' && selectedMessages.length === 0 && (
+            <p className="message-state" role="status">Loading conversation history...</p>
+          )}
+          {selectedChat && selectedHistory.status === 'error' && selectedMessages.length === 0 && (
+            <div className="message-state message-state--error" role="alert">
+              <span>{selectedHistory.error}</span>
+              <button
+                className="inline-action"
+                type="button"
+                onClick={() => loadMessages(selectedChat.id)}
+              >
+                Retry loading messages
+              </button>
+            </div>
+          )}
+          {selectedChat && selectedHistory.status === 'error' && selectedMessages.length > 0 && (
+            <div className="message-inline-error" role="alert">
+              {selectedHistory.error}
+              <button
+                className="inline-action"
+                type="button"
+                onClick={() => loadMessages(selectedChat.id)}
+              >
+                Retry
+              </button>
+            </div>
+          )}
+          {selectedChat && selectedHistory.status === 'ready' && selectedMessages.length === 0 && (
+            <p className="message-state">No messages yet. Send the first one.</p>
+          )}
+          {selectedChat && selectedHistory.olderError && (
+            <div className="message-inline-error" role="alert">
+              {selectedHistory.olderError}
+              <button
+                className="inline-action"
+                type="button"
+                onClick={loadOlderMessages}
+              >
+                Retry older messages
+              </button>
+            </div>
+          )}
+          {selectedChat && selectedHistory.status === 'ready'
+            && !selectedHistory.olderError
+            && selectedHistory.page + 1 < selectedHistory.totalPages && (
+              <button
+                className="older-messages-button"
+                type="button"
+                onClick={loadOlderMessages}
+                disabled={selectedHistory.olderLoading}
+              >
+                {selectedHistory.olderLoading ? 'Loading older messages...' : 'Load older messages'}
+              </button>
+            )}
+          {selectedMessages.map((message, index) => {
+            const isOwnMessage = message.authorId === session.userId
+            const currentDay = message.date.slice(0, 10)
+            const previousDay = index > 0 ? selectedMessages[index - 1].date.slice(0, 10) : ''
+            return (
+              <div className="message-entry" key={message.id}>
+                {currentDay !== previousDay && (
+                  <div className="day-divider">
+                    <span />
+                    {formatMessageDay(message.date)}
+                    <span />
+                  </div>
+                )}
+                <div className={`message-line${isOwnMessage ? ' message-self' : ''}`}>
+                  <span className={`avatar${isOwnMessage ? ' avatar-violet' : ''}`}>
+                    {getChatInitials(message.authorNickname)}
+                  </span>
+                  <div className="message-content">
+                    <div className="message-meta">
+                      <strong>{isOwnMessage ? 'You' : message.authorNickname}</strong>
+                      <time dateTime={message.date}>{formatMessageTime(message.date)}</time>
+                    </div>
+                    <p>{message.content}</p>
+                  </div>
+                </div>
+              </div>
+            )
+          })}
         </div>
-        <div className="composer-preview">
-          <div className="composer-placeholder">Messaging arrives in Phase 8</div>
-          <button className="send-button" type="button" disabled>Send</button>
+        <div className="composer-area">
+          {selectedHistory?.sendError && (
+            <p className="message-send-error" role="alert">{selectedHistory.sendError}</p>
+          )}
+          <form className="composer-preview composer-preview--active" onSubmit={handleSendMessage}>
+            <textarea
+              aria-label={selectedChat ? `Message ${selectedChat.title}` : 'Message'}
+              value={selectedDraft}
+              onChange={(event) => updateDraft(event.target.value)}
+              placeholder={selectedChat ? 'Write a message...' : 'Select a conversation first'}
+              disabled={!selectedChat || selectedHistory.status !== 'ready' || selectedHistory.sending}
+              rows={1}
+            />
+            <button
+              className="send-button"
+              type="submit"
+              disabled={
+                !selectedChat
+                || selectedHistory.status !== 'ready'
+                || selectedHistory.sending
+                || !selectedDraft.trim()
+              }
+            >
+              {selectedHistory?.sending ? 'Sending...' : 'Send'}
+            </button>
+          </form>
         </div>
       </section>
 
@@ -815,6 +1096,65 @@ function getChatInitials(title) {
     .map((word) => word[0])
     .join('')
     .toUpperCase() || 'C'
+}
+
+function emptyMessageHistory() {
+  return {
+    status: 'loading',
+    messages: [],
+    page: 0,
+    totalPages: 0,
+    error: '',
+    olderLoading: false,
+    olderError: '',
+    sending: false,
+    sendError: '',
+  }
+}
+
+function parseMessageDate(value) {
+  return new Date(value.replace(/(\.\d{3})\d+$/, '$1'))
+}
+
+function validateMessagePage(response, chatId, requestedPage) {
+  if (
+    !response
+    || !Array.isArray(response.content)
+    || !Number.isInteger(response.number)
+    || response.number !== requestedPage
+    || !Number.isInteger(response.totalPages)
+    || response.totalPages < 0
+    || response.content.some((message) => (
+      !message
+      || typeof message.id !== 'string'
+      || typeof message.authorId !== 'string'
+      || typeof message.authorNickname !== 'string'
+      || message.chatId !== chatId
+      || typeof message.content !== 'string'
+      || typeof message.date !== 'string'
+      || Number.isNaN(parseMessageDate(message.date).getTime())
+    ))
+  ) {
+    throw new ApiError('The chat service returned an invalid message page.')
+  }
+
+  return [...response.content].reverse()
+}
+
+function sortMessagesChronologically(messages) {
+  return [...messages].sort((first, second) => (
+    first.date.localeCompare(second.date) || first.id.localeCompare(second.id)
+  ))
+}
+
+function formatMessageTime(value) {
+  return new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
+    .format(parseMessageDate(value))
+}
+
+function formatMessageDay(value) {
+  return new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+    .format(parseMessageDate(value))
 }
 
 function NewChatDialog({ session, authenticatedRequest, onClose, onCreated }) {
