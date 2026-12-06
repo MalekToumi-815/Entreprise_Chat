@@ -143,6 +143,19 @@ function App() {
     clearSession()
   }
 
+  const handleChatCreated = useCallback((chat) => {
+    setAccountData((current) => {
+      if (current.status !== 'ready') {
+        return current
+      }
+
+      return {
+        ...current,
+        chats: [chat, ...current.chats.filter((existingChat) => existingChat.id !== chat.id)],
+      }
+    })
+  }, [])
+
   const workspaceAccountData = authSession
     ? accountData.userId === authSession.userId
       ? accountData
@@ -160,6 +173,8 @@ function App() {
         accountData={workspaceAccountData}
         onRetry={retryAccountData}
         onBack={handleSignOut}
+        authenticatedRequest={authenticatedRequest}
+        onChatCreated={handleChatCreated}
       />
     )
   }
@@ -475,11 +490,13 @@ function ChatPreview({
   session = null,
   accountData = EMPTY_ACCOUNT_DATA,
   onRetry,
+  authenticatedRequest,
+  onChatCreated,
 }) {
   const accountStatus = !session
     ? 'STATIC WORKSPACE PREVIEW'
     : accountData.status === 'ready'
-      ? `SIGNED IN · ${accountData.user.nickname} · ${accountData.chats.length} ${accountData.chats.length === 1 ? 'CHAT' : 'CHATS'}`
+      ? `SIGNED IN · ${accountData.chats.length} ${accountData.chats.length === 1 ? 'CHAT' : 'CHATS'}`
       : accountData.status === 'error'
         ? 'ACCOUNT DATA UNAVAILABLE'
         : 'LOADING PROFILE AND CHATS'
@@ -494,25 +511,26 @@ function ChatPreview({
         </button>
       </header>
 
-      {session && accountData.status === 'loading' && (
-        <div className="account-data-banner" role="status">
-          Loading your profile and conversations...
-        </div>
-      )}
-      {session && accountData.status === 'ready' && (
-        <div className="account-data-banner" role="status">
-          Welcome, {accountData.user.nickname}. Loaded {accountData.chats.length} chats.
-          The workspace below is still sample content.
-        </div>
-      )}
-      {session && accountData.status === 'error' && (
-        <div className="account-data-banner account-data-banner--error" role="alert">
-          <span>Could not load your account data: {accountData.error}</span>
-          <button className="retry-data-button" type="button" onClick={onRetry}>Retry</button>
-        </div>
-      )}
-
       <main className="workspace">
+        {session ? (
+          <AuthenticatedWorkspace
+            session={session}
+            accountData={accountData}
+            onRetry={onRetry}
+            authenticatedRequest={authenticatedRequest}
+            onChatCreated={onChatCreated}
+          />
+        ) : (
+          <StaticWorkspace />
+        )}
+      </main>
+    </div>
+  )
+}
+
+function StaticWorkspace() {
+  return (
+    <>
         <aside className="panel chat-sidebar" aria-label="Chats preview">
           <div className="panel-heading">
             <div>
@@ -625,7 +643,488 @@ function ChatPreview({
             <span>Private group</span>
           </div>
         </aside>
-      </main>
+    </>
+  )
+}
+
+function AuthenticatedWorkspace({
+  session,
+  accountData,
+  onRetry,
+  authenticatedRequest,
+  onChatCreated,
+}) {
+  const [selectedChatId, setSelectedChatId] = useState('')
+  const [isDialogOpen, setIsDialogOpen] = useState(false)
+  const chats = accountData.chats
+  const activeChatId = chats.some((chat) => chat.id === selectedChatId)
+    ? selectedChatId
+    : (chats[0]?.id ?? '')
+  const selectedChat = chats.find((chat) => chat.id === activeChatId) ?? null
+
+  return (
+    <>
+      <aside className="panel chat-sidebar" aria-label="Conversations">
+        <div className="sidebar-user">
+          <span className="sidebar-user-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="8" r="3.25" />
+              <path d="M5.5 19a6.5 6.5 0 0 1 13 0" />
+            </svg>
+          </span>
+          <span className="sidebar-user-copy">
+            <span>YOUR ACCOUNT</span>
+            <strong>
+              {accountData.status === 'ready'
+                ? accountData.user.nickname
+                : accountData.status === 'error'
+                  ? 'Profile unavailable'
+                  : 'Loading profile...'}
+            </strong>
+          </span>
+        </div>
+        <div className="panel-heading">
+          <div>
+            <p className="eyebrow">YOUR SPACE</p>
+            <h2>Conversations</h2>
+          </div>
+          <button
+            className="add-button"
+            type="button"
+            aria-label="Create a new chat"
+            onClick={() => setIsDialogOpen(true)}
+            disabled={accountData.status !== 'ready'}
+          >
+            +
+          </button>
+        </div>
+        <div className="search-placeholder" aria-hidden="true">YOUR CONVERSATIONS</div>
+        <div className="chat-list" aria-live="polite">
+          {accountData.status === 'loading' && (
+            <p className="workspace-message" role="status">Loading your conversations...</p>
+          )}
+          {accountData.status === 'error' && (
+            <div className="workspace-message workspace-message--error" role="alert">
+              <span>Conversations could not be loaded.</span>
+              <button className="retry-data-button" type="button" onClick={onRetry}>Retry</button>
+            </div>
+          )}
+          {accountData.status === 'ready' && chats.length === 0 && (
+            <div className="workspace-message">
+              <span>No conversations yet.</span>
+              <button className="inline-action" type="button" onClick={() => setIsDialogOpen(true)}>
+                Create your first chat
+              </button>
+            </div>
+          )}
+          {accountData.status === 'ready' && chats.map((chat) => {
+            const active = chat.id === activeChatId
+            const initials = getChatInitials(chat.title)
+            return (
+              <button
+                className={`chat-row${active ? ' is-active' : ''}`}
+                type="button"
+                key={chat.id}
+                aria-pressed={active}
+                onClick={() => setSelectedChatId(chat.id)}
+              >
+                <span className={`avatar chat-avatar${active ? ' avatar-gold' : ''}`}>
+                  {initials}
+                </span>
+                <span className="chat-row-copy">
+                  <span className="chat-row-title">{chat.title}</span>
+                  <span className="chat-row-detail">
+                    {chat.type === 'GROUP' ? 'Group conversation' : 'Private conversation'}
+                  </span>
+                </span>
+              </button>
+            )
+          })}
+        </div>
+        <div className="sidebar-note">
+          <span className="note-kicker">A NOTE</span>
+          <p>Select a conversation to open your circle.</p>
+        </div>
+      </aside>
+
+      <section className="panel conversation-panel" aria-label="Selected conversation">
+        <div className="conversation-header">
+          {selectedChat ? (
+            <div className="conversation-title">
+              <span className="avatar avatar-gold">{getChatInitials(selectedChat.title)}</span>
+              <span>
+                <span className="conversation-name">{selectedChat.title}</span>
+                <span className="conversation-meta">
+                  {selectedChat.type === 'GROUP' ? 'Group conversation' : 'Private conversation'}
+                </span>
+              </span>
+            </div>
+          ) : (
+            <div>
+              <span className="conversation-name">No conversation selected</span>
+              <span className="conversation-meta">Create a chat or choose one from your list.</span>
+            </div>
+          )}
+          <span className="secure-label"><span /> {selectedChat?.type ?? 'YOUR SPACE'}</span>
+        </div>
+        <div className="conversation-empty">
+          <span className="empty-emblem" aria-hidden="true">EC</span>
+          <strong>{selectedChat ? 'Your conversation is ready.' : 'Your next conversation starts here.'}</strong>
+          <p>Message history and sending are coming in the next phase.</p>
+        </div>
+        <div className="composer-preview">
+          <div className="composer-placeholder">Messaging arrives in Phase 8</div>
+          <button className="send-button" type="button" disabled>Send</button>
+        </div>
+      </section>
+
+      <aside className="panel members-panel" aria-label="Conversation members">
+        <div className="members-heading">
+          <p className="eyebrow">THE CIRCLE</p>
+          <h2>Members</h2>
+          <p className="members-subtitle">
+            {selectedChat ? selectedChat.title : 'Select a conversation'}
+          </p>
+        </div>
+        <div className="members-empty">
+          Member details and invitations will be available in a later phase.
+        </div>
+      </aside>
+
+      {isDialogOpen && (
+        <NewChatDialog
+          session={session}
+          authenticatedRequest={authenticatedRequest}
+          onClose={() => setIsDialogOpen(false)}
+          onCreated={(chat) => {
+            onChatCreated(chat)
+            setSelectedChatId(chat.id)
+            setIsDialogOpen(false)
+          }}
+        />
+      )}
+    </>
+  )
+}
+
+function getChatInitials(title) {
+  return title
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join('')
+    .toUpperCase() || 'C'
+}
+
+function NewChatDialog({ session, authenticatedRequest, onClose, onCreated }) {
+  const [chatType, setChatType] = useState('GROUP')
+  const [title, setTitle] = useState('')
+  const [nicknameQuery, setNicknameQuery] = useState('')
+  const [userPage, setUserPage] = useState(0)
+  const [searchAttempt, setSearchAttempt] = useState(0)
+  const [userSearch, setUserSearch] = useState({ status: 'idle', users: [], totalPages: 0, error: '' })
+  const [selectedUser, setSelectedUser] = useState(null)
+  const [createError, setCreateError] = useState('')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+
+  useEffect(() => {
+    function handleKeyDown(event) {
+      if (event.key === 'Escape' && !isSubmitting) {
+        onClose()
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [isSubmitting, onClose])
+
+  useEffect(() => {
+    const query = nicknameQuery.trim()
+    if (chatType !== 'PRIVATE' || !query) {
+      return undefined
+    }
+
+    let active = true
+    const timeoutId = window.setTimeout(async () => {
+      setUserSearch({ status: 'loading', users: [], totalPages: 0, error: '' })
+      try {
+        const page = await authenticatedRequest(
+          `/api/users?nickname=${encodeURIComponent(query)}&page=${userPage}&size=10`,
+        )
+        if (
+          !page
+          || !Array.isArray(page.content)
+          || !Number.isInteger(page.totalPages)
+          || page.totalPages < 0
+          || page.content.some((user) => (
+            !user
+            || typeof user.id !== 'string'
+            || typeof user.nickname !== 'string'
+            || typeof user.mail !== 'string'
+          ))
+        ) {
+          throw new ApiError('The user service returned an invalid search result.')
+        }
+
+        if (active) {
+          setUserSearch({
+            status: 'ready',
+            users: page.content.filter((user) => user.id !== session.userId),
+            totalPages: page.totalPages,
+            error: '',
+          })
+        }
+      } catch (error) {
+        if (active) {
+          const message = error instanceof Error ? error.message : 'User search failed.'
+          setUserSearch({ status: 'error', users: [], totalPages: 0, error: message })
+        }
+      }
+    }, 250)
+
+    return () => {
+      active = false
+      window.clearTimeout(timeoutId)
+    }
+  }, [authenticatedRequest, chatType, nicknameQuery, searchAttempt, session.userId, userPage])
+
+  async function handleCreateChat(event) {
+    event.preventDefault()
+    const trimmedTitle = title.trim()
+    if (chatType === 'GROUP' && !trimmedTitle) {
+      setCreateError('Enter a name for the group.')
+      return
+    }
+    if (chatType === 'PRIVATE' && !selectedUser) {
+      setCreateError('Choose someone to start a private chat.')
+      return
+    }
+
+    setIsSubmitting(true)
+    setCreateError('')
+    try {
+      const request = chatType === 'GROUP'
+        ? {
+          path: '/api/chats/groups',
+          body: { creatorId: session.userId, title: trimmedTitle },
+        }
+        : {
+          path: '/api/chats/private',
+          body: {
+            creatorId: session.userId,
+            targetUserId: selectedUser.id,
+            ...(trimmedTitle ? { title: trimmedTitle } : {}),
+          },
+        }
+      const chat = await authenticatedRequest(request.path, { method: 'POST', body: request.body })
+      if (
+        !chat
+        || typeof chat.id !== 'string'
+        || chat.type !== chatType
+        || typeof chat.title !== 'string'
+      ) {
+        throw new ApiError('The chat service returned an invalid chat.')
+      }
+
+      onCreated(chat)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Chat creation failed.'
+      setCreateError(message)
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  function changeChatType(nextType) {
+    setChatType(nextType)
+    if (nextType === 'PRIVATE' && nicknameQuery.trim()) {
+      setUserSearch({ status: 'loading', users: [], totalPages: 0, error: '' })
+    }
+    setCreateError('')
+  }
+
+  function changeNicknameQuery(event) {
+    const query = event.target.value
+    setNicknameQuery(query)
+    setUserPage(0)
+    setSelectedUser(null)
+    setUserSearch(query.trim()
+      ? { status: 'loading', users: [], totalPages: 0, error: '' }
+      : { status: 'idle', users: [], totalPages: 0, error: '' })
+  }
+
+  function changeUserPage(nextPage) {
+    setUserPage(nextPage)
+    setSelectedUser(null)
+    setUserSearch({ status: 'loading', users: [], totalPages: 0, error: '' })
+  }
+
+  return (
+    <div className="dialog-backdrop">
+      <section
+        className="new-chat-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="new-chat-title"
+      >
+        <div className="dialog-heading">
+          <div>
+            <p className="eyebrow">START A CONVERSATION</p>
+            <h2 id="new-chat-title">Create a new chat</h2>
+          </div>
+          <button
+            className="dialog-close"
+            type="button"
+            aria-label="Close dialog"
+            onClick={onClose}
+            disabled={isSubmitting}
+          >
+            ×
+          </button>
+        </div>
+
+        <div className="chat-type-options" role="group" aria-label="Chat type">
+          <button
+            className={`chat-type-option${chatType === 'GROUP' ? ' is-selected' : ''}`}
+            type="button"
+            aria-pressed={chatType === 'GROUP'}
+            onClick={() => changeChatType('GROUP')}
+            disabled={isSubmitting}
+          >
+            Group
+          </button>
+          <button
+            className={`chat-type-option${chatType === 'PRIVATE' ? ' is-selected' : ''}`}
+            type="button"
+            aria-pressed={chatType === 'PRIVATE'}
+            onClick={() => changeChatType('PRIVATE')}
+            disabled={isSubmitting}
+          >
+            Private
+          </button>
+        </div>
+
+        <form className="dialog-form" onSubmit={handleCreateChat}>
+          <label className="dialog-field">
+            <span>Chat name {chatType === 'PRIVATE' && <span className="optional-label">OPTIONAL</span>}</span>
+            <input
+              autoFocus
+              maxLength={100}
+              required={chatType === 'GROUP'}
+              value={title}
+              onChange={(event) => {
+                setTitle(event.target.value)
+                setCreateError('')
+              }}
+              placeholder={chatType === 'GROUP' ? 'e.g. Weekend plans' : 'e.g. Project catch-up'}
+            />
+          </label>
+
+          {chatType === 'PRIVATE' && (
+            <div className="user-search-section">
+              <label className="dialog-field">
+                <span>Choose a person by nickname</span>
+                <input
+                  type="search"
+                  value={nicknameQuery}
+                  onChange={changeNicknameQuery}
+                  placeholder="Start typing a nickname"
+                />
+              </label>
+              <div className="user-search-results" aria-live="polite">
+                {!nicknameQuery.trim() && (
+                  <p className="search-guidance">Enter a nickname to find people.</p>
+                )}
+                {userSearch.status === 'loading' && (
+                  <p className="search-guidance" role="status">Searching people...</p>
+                )}
+                {userSearch.status === 'error' && (
+                  <div className="search-error" role="alert">
+                    <span>{userSearch.error}</span>
+                    <button
+                      className="inline-action"
+                      type="button"
+                      onClick={() => {
+                        setUserSearch({ status: 'loading', users: [], totalPages: 0, error: '' })
+                        setSearchAttempt((attempt) => attempt + 1)
+                      }}
+                    >
+                      Retry search
+                    </button>
+                  </div>
+                )}
+                {userSearch.status === 'ready' && userSearch.users.length === 0 && (
+                  <p className="search-guidance">No other people found for that nickname.</p>
+                )}
+                {userSearch.status === 'ready' && userSearch.users.map((user) => {
+                  const selected = selectedUser?.id === user.id
+                  return (
+                    <button
+                      className={`user-result${selected ? ' is-selected' : ''}`}
+                      type="button"
+                      key={user.id}
+                      aria-pressed={selected}
+                      onClick={() => {
+                        setSelectedUser(user)
+                        setCreateError('')
+                      }}
+                    >
+                      <span className="avatar avatar-gold">{getChatInitials(user.nickname)}</span>
+                      <span>{user.nickname}</span>
+                      {selected && <span className="user-selected-mark" aria-hidden="true">✓</span>}
+                    </button>
+                  )
+                })}
+              </div>
+              {userSearch.status === 'ready' && userSearch.totalPages > 1 && (
+                <div className="user-search-pagination">
+                  <button
+                    className="inline-action"
+                    type="button"
+                    disabled={userPage === 0}
+                    onClick={() => changeUserPage(userPage - 1)}
+                  >
+                    Previous
+                  </button>
+                  <span>Page {userPage + 1} of {userSearch.totalPages}</span>
+                  <button
+                    className="inline-action"
+                    type="button"
+                    disabled={userPage + 1 >= userSearch.totalPages}
+                    onClick={() => changeUserPage(userPage + 1)}
+                  >
+                    Next
+                  </button>
+                </div>
+              )}
+              {selectedUser && (
+                <p className="selected-user-note">Selected: {selectedUser.nickname}</p>
+              )}
+            </div>
+          )}
+
+          {createError && <p className="dialog-error" role="alert">{createError}</p>}
+          <div className="dialog-actions">
+            <button
+              className="dialog-cancel"
+              type="button"
+              onClick={onClose}
+              disabled={isSubmitting}
+            >
+              Cancel
+            </button>
+            <button
+              className="button-gold dialog-submit"
+              type="submit"
+              disabled={isSubmitting || (chatType === 'PRIVATE' && !selectedUser)}
+            >
+              <span>{isSubmitting ? 'Creating...' : 'Create chat'}</span>
+              {!isSubmitting && <span aria-hidden="true">→</span>}
+            </button>
+          </div>
+        </form>
+      </section>
     </div>
   )
 }
